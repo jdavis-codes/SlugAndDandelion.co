@@ -6,6 +6,15 @@ const loginBtn = document.getElementById("login-btn");
 let toastersScore = 0;
 let poppersScore = 0;
 
+let displayToastersScore = 99;
+let displayPoppersScore = 99;
+let isAnimatingToScore = false;
+
+let isLoaded = false;
+let updateDebounceTimer = null;
+let isDirty = false;
+let dirtyResetTimer = null;
+
 function getConfig() {
   const cfg = window.SD_CONFIG || globalThis.SD_CONFIG || {};
   return {
@@ -30,8 +39,44 @@ function updateDisplayOfTeam(prefix, val) {
 }
 
 function updateDisplay() {
-  updateDisplayOfTeam("toasters", toastersScore);
-  updateDisplayOfTeam("poppers", poppersScore);
+  updateDisplayOfTeam("toasters", isAnimatingToScore ? displayToastersScore : toastersScore);
+  updateDisplayOfTeam("poppers", isAnimatingToScore ? displayPoppersScore : poppersScore);
+}
+
+function animateScoresDown(targetToasters, targetPoppers) {
+  isAnimatingToScore = true;
+  displayToastersScore = 99;
+  displayPoppersScore = 99;
+  updateDisplay();
+
+  const totalSteps = 25; // number of steps for the countdown animation
+  let currentStep = 0;
+
+  function nextTick() {
+    if (currentStep >= totalSteps) {
+      isAnimatingToScore = false;
+      updateDisplay();
+      return;
+    }
+
+    currentStep++;
+    // Quad easing out: f(t) = t * (2 - t)
+    const progress = currentStep / totalSteps;
+    const easedProgress = progress * (2 - progress);
+
+    displayToastersScore = Math.round(99 - (99 - targetToasters) * easedProgress);
+    displayPoppersScore = Math.round(99 - (99 - targetPoppers) * easedProgress);
+    updateDisplay();
+
+    // Quad easing in for delay: slower frames near the end of the countdown
+    const minDelay = 25;
+    const maxDelay = 200;
+    const delay = minDelay + (maxDelay - minDelay) * (progress * progress);
+
+    setTimeout(nextTick, delay);
+  }
+
+  setTimeout(nextTick, 25);
 }
 
 const cfg = getConfig();
@@ -40,16 +85,28 @@ const supabase = cfg.supabaseUrl && cfg.supabaseAnonKey
   : null;
 
 if (supabase) {
+  // If there's no saved password, show the login input immediately without a flash
+  if (!sessionStorage.getItem("sd_referee_password")) {
+    document.body.classList.add("unauthenticated");
+  }
+
   supabase
     .from("game_scores")
     .select("toasters_score,poppers_score")
     .eq("id", 1)
     .maybeSingle()
     .then(({ data }) => {
-      if (data) {
+      isLoaded = true;
+      if (data && !isDirty) {
         toastersScore = data.toasters_score ?? 0;
         poppersScore = data.poppers_score ?? 0;
-        updateDisplay();
+        animateScoresDown(toastersScore, poppersScore);
+      }
+
+      const savedPassword = sessionStorage.getItem("sd_referee_password");
+      if (savedPassword) {
+        passwordInput.value = savedPassword;
+        verifyPassword(savedPassword);
       }
     });
 
@@ -60,7 +117,7 @@ if (supabase) {
       { event: "*", schema: "public", table: "game_scores" },
       (payload) => {
         const row = payload.new;
-        if (row) {
+        if (row && !isDirty) {
           toastersScore = row.toasters_score ?? 0;
           poppersScore = row.poppers_score ?? 0;
           updateDisplay();
@@ -71,7 +128,25 @@ if (supabase) {
 }
 
 async function verifyPassword(password) {
-  if (!supabase) return;
+  if (!supabase || !password) {
+    document.body.classList.add("unauthenticated");
+    return;
+  }
+  
+  if (!isLoaded) {
+    const { data } = await supabase
+      .from("game_scores")
+      .select("toasters_score,poppers_score")
+      .eq("id", 1)
+      .maybeSingle();
+    isLoaded = true;
+    if (data && !isDirty) {
+      toastersScore = data.toasters_score ?? 0;
+      poppersScore = data.poppers_score ?? 0;
+      animateScoresDown(toastersScore, poppersScore);
+    }
+  }
+
   const { error } = await supabase.rpc("update_game_score", {
     p_toasters: toastersScore,
     p_poppers: poppersScore,
@@ -79,20 +154,18 @@ async function verifyPassword(password) {
   });
 
   if (!error) {
+    document.body.classList.remove("unauthenticated");
     document.body.classList.add("authenticated");
     sessionStorage.setItem("sd_referee_password", password);
     if (passwordInput) passwordInput.value = password;
   } else {
     document.body.classList.remove("authenticated");
+    document.body.classList.add("unauthenticated");
     sessionStorage.removeItem("sd_referee_password");
   }
 }
 
-async function sendScoreUpdate(newToasters, newPoppers) {
-  toastersScore = Math.max(-99, Math.min(99, newToasters));
-  poppersScore = Math.max(-99, Math.min(99, newPoppers));
-  updateDisplay();
-
+async function sendScoreUpdateRemote() {
   if (!supabase) return;
 
   const password = passwordInput ? passwordInput.value : "";
@@ -101,6 +174,23 @@ async function sendScoreUpdate(newToasters, newPoppers) {
     p_poppers: poppersScore,
     p_password: password
   });
+
+  if (dirtyResetTimer) clearTimeout(dirtyResetTimer);
+  dirtyResetTimer = setTimeout(() => {
+    isDirty = false;
+  }, 1000); // 1-second decay ensuring post-write events settle before unlocking reads
+}
+
+async function sendScoreUpdate(newToasters, newPoppers) {
+  toastersScore = Math.max(-99, Math.min(99, newToasters));
+  poppersScore = Math.max(-99, Math.min(99, newPoppers));
+  updateDisplay();
+
+  isDirty = true;
+  if (dirtyResetTimer) clearTimeout(dirtyResetTimer);
+
+  if (updateDebounceTimer) clearTimeout(updateDebounceTimer);
+  updateDebounceTimer = setTimeout(sendScoreUpdateRemote, 350);
 }
 
 document.getElementById("toasters-plus")?.addEventListener("click", () => sendScoreUpdate(toastersScore + 1, poppersScore));
@@ -117,11 +207,5 @@ passwordInput?.addEventListener("keydown", (e) => {
     verifyPassword(passwordInput.value);
   }
 });
-
-const savedPassword = sessionStorage.getItem("sd_referee_password");
-if (savedPassword) {
-  passwordInput.value = savedPassword;
-  verifyPassword(savedPassword);
-}
 
 updateDisplay();

@@ -30,22 +30,49 @@
             align-items: center;
             gap: 15px;
         }
+        .team-title {
+            position: absolute;
+            top: 12px;
+            left: 16px;
+            font-family: var(--font-heading), sans-serif;
+            font-size: 0.9rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            z-index: 3;
+            user-select: none;
+        }
+        .toasters .team-title {
+            color: var(--color-toasters, #ff8c00);
+            text-shadow: 0 0 5px rgba(255, 140, 0, 0.4);
+        }
+        .poppers .team-title {
+            color: var(--color-poppers, #1e90ff);
+            text-shadow: 0 0 5px rgba(30, 144, 255, 0.4);
+        }
         .display {
+            position: relative;
             display: flex;
             justify-content: center;
             align-items: center;
             font-family: 'Seven Segment', monospace;
             font-size: 8rem;
-            line-height: .8;
-            height: 8rem;
+            line-height: 1;
+            height: 11rem;
+            width: 250px;
+            box-sizing: border-box;
             user-select: none;
+            background-color: #000;
+            border-radius: 16px;
+            padding: 40px 30px; /* Large, fully even margin/padding everywhere */
+            box-shadow: 12px 12px 0px rgba(0, 0, 0, 0.55); /* Sharp no-blur drop shadow */
         }
         .digit-pos {
             position: relative;
             display: inline-block;
             width: 1ch;
             text-align: center;
-            transform: translateY(18px); /* Visually center numbers to neutralize the font baseline descent */
+            transform: translateY(14px); /* Symmetrically center numbers offset by font baselines */
         }
         .off {
             color: rgba(255, 255, 255, 0.05);
@@ -123,14 +150,14 @@
             display: inline-flex;
         }
         .auth-bar {
-            display: flex;
+            display: none; /* Hide by default to prevent load flash */
             justify-content: center;
             gap: 8px;
             margin-top: 16px;
             z-index: 2;
         }
-        .authenticated .auth-bar {
-            display: none;
+        .unauthenticated .auth-bar {
+            display: flex; /* Show only when explicitly unauthenticated */
         }
         .auth-bar input {
             font-family: var(--font-body), sans-serif;
@@ -151,6 +178,7 @@
         <div class="team toasters">
             <button class="score-btn" id="toasters-plus">+</button>
             <div class="display">
+                <div class="team-title">TOASTERS:</div>
                 <span class="digit-pos">
                     <span class="off">-</span>
                     <span id="toasters-on-minus" class="on"></span>
@@ -169,6 +197,7 @@
         <div class="team poppers">
             <button class="score-btn" id="poppers-plus">+</button>
             <div class="display">
+                <div class="team-title">POPPERS:</div>
                 <span class="digit-pos">
                     <span class="off">-</span>
                     <span id="poppers-on-minus" class="on"></span>
