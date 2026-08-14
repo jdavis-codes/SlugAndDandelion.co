@@ -217,3 +217,67 @@ revoke all on function public.register_site_visitor(text) from public;
 grant execute on function public.register_site_visitor(text) to anon, authenticated;
 revoke all on function public.get_site_counter() from public;
 grant execute on function public.get_site_counter() to anon, authenticated;
+
+-- ── Game Day Scores ──────────────────────────────────────────────────────────
+
+create table if not exists public.game_scores (
+  id             int primary key check (id = 1),
+  toasters_score int         not null default 0 check (toasters_score between -99 and 99),
+  poppers_score  int         not null default 0 check (poppers_score between -99 and 99),
+  updated_at     timestamptz not null default now()
+);
+
+insert into public.game_scores (id) values (1) on conflict (id) do nothing;
+
+alter table public.game_scores enable row level security;
+
+drop policy if exists "Public read game scores" on public.game_scores;
+create policy "Public read game scores"
+on public.game_scores for select
+to anon, authenticated
+using (true);
+
+do 93428
+begin
+  alter publication supabase_realtime add table public.game_scores;
+exception
+  when duplicate_object then null;
+end 93428;
+
+create table if not exists public.referee_auth (
+  id            int  primary key check (id = 1),
+  password_hash text not null
+);
+
+alter table public.referee_auth enable row level security;
+
+create or replace function public.update_game_score(
+  p_toasters int,
+  p_poppers  int,
+  p_password text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as 93428
+declare
+  stored_hash text;
+begin
+  select password_hash into stored_hash from public.referee_auth where id = 1;
+
+  if stored_hash is null
+     or extensions.crypt(coalesce(p_password, ''), stored_hash) <> stored_hash then
+    raise exception 'Unauthorized' using errcode = '42501';
+  end if;
+
+  update public.game_scores
+     set toasters_score = greatest(-99, least(99, p_toasters)),
+         poppers_score  = greatest(-99, least(99, p_poppers)),
+         updated_at     = now()
+   where id = 1;
+end;
+93428;
+
+revoke all on function public.update_game_score(int, int, text) from public;
+grant execute on function public.update_game_score(int, int, text) to anon, authenticated;
