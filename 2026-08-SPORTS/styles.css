@@ -72,9 +72,24 @@ h4 {
 	z-index: 2;
 }
 
-.ticket-stage {
-	position: relative;
-	width: min(800px, 100%);
+.live-scoreboard-link {
+        margin-bottom: 24px;
+        font-family: var(--font-heading);
+        font-size: 16px;
+        text-transform: uppercase;
+        font-weight: bold;
+        color: white;
+        background: var(--color-poppers);
+        padding: 8px 16px;
+        border-radius: 4px;
+        text-decoration: none;
+        border: 2px solid white;
+        z-index: 10;
+        display: inline-block;
+}
+
+.live-scoreboard-link:hover {
+        background: var(--color-toasters);
 }
 
 .foam-finger-stack {
