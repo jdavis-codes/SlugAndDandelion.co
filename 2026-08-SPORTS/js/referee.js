@@ -69,8 +69,8 @@ function animateScoresDown(targetToasters, targetPoppers) {
     updateDisplay();
 
     // Quad easing in for delay: slower frames near the end of the countdown
-    const minDelay = 25;
-    const maxDelay = 200;
+    const minDelay = 5;
+    const maxDelay = 100;
     const delay = minDelay + (maxDelay - minDelay) * (progress * progress);
 
     setTimeout(nextTick, delay);

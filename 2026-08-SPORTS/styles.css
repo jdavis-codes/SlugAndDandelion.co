@@ -92,6 +92,11 @@ h4 {
         background: var(--color-toasters);
 }
 
+.ticket-stage {
+        position: relative;
+        width: min(800px, 100%);
+}
+
 .foam-finger-stack {
 	position: absolute;
 	top: 50%;
