@@ -231,6 +231,8 @@ insert into public.game_scores (id) values (1) on conflict (id) do nothing;
 
 alter table public.game_scores enable row level security;
 
+grant select on public.game_scores to anon, authenticated;
+
 drop policy if exists "Public read game scores" on public.game_scores;
 create policy "Public read game scores"
 on public.game_scores for select
