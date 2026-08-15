@@ -18,10 +18,13 @@
         }
         .board {
             display: flex;
-            justify-content: space-around;
-            width: 100%;
+            justify-content: center;
+            width: 90%;
             max-width: 600px;
+            margin-left: 5%;
+            margin-right: 5%;
             margin-bottom: 24px;
+            gap: 5%;
             z-index: 2;
         }
         .team {
@@ -29,13 +32,15 @@
             flex-direction: column;
             align-items: center;
             gap: 15px;
+            flex: 1;
+            min-width: 0;
         }
         .team-title {
             position: absolute;
             top: 12px;
             left: 16px;
             font-family: var(--font-heading), sans-serif;
-            font-size: 0.9rem;
+            font-size: min(2.5vw, 0.9rem);
             font-weight: bold;
             text-transform: uppercase;
             letter-spacing: 2px;
@@ -56,15 +61,16 @@
             justify-content: center;
             align-items: center;
             font-family: 'Seven Segment', monospace;
-            font-size: 8rem;
+            font-size: min(15vw, 8rem);
             line-height: 1;
-            height: 11rem;
-            width: 250px;
+            height: min(22vw, 11rem);
+            width: 100%;
+            max-width: 250px;
             box-sizing: border-box;
             user-select: none;
             background-color: #000;
             border-radius: 16px;
-            padding: 40px 30px; /* Large, fully even margin/padding everywhere */
+            padding: min(8vw, 40px) min(6vw, 30px);
             box-shadow: 12px 12px 0px rgba(0, 0, 0, 0.55); /* Sharp no-blur drop shadow */
         }
         .digit-pos {
@@ -72,7 +78,7 @@
             display: inline-block;
             width: 1ch;
             text-align: center;
-            transform: translateY(14px); /* Symmetrically center numbers offset by font baselines */
+            transform: translateY(min(2.8vw, 14px)); /* Symmetrically center numbers offset by font baselines */
         }
         .off {
             color: rgba(255, 255, 255, 0.05);
@@ -95,10 +101,10 @@
         }
         .score-btn {
             font-family: var(--font-heading), sans-serif;
-            font-size: 8rem;
+            font-size: min(15vw, 8rem);
             font-weight: 900;
-            width: 120px;
-            height: 90px;
+            width: min(22vw, 120px);
+            height: min(17vw, 90px);
             display: none;
             align-items: center;
             justify-content: center;
@@ -150,14 +156,14 @@
             display: inline-flex;
         }
         .auth-bar {
-            display: none; /* Hide by default to prevent load flash */
+            display: flex;
             justify-content: center;
             gap: 8px;
             margin-top: 16px;
             z-index: 2;
         }
-        .unauthenticated .auth-bar {
-            display: flex; /* Show only when explicitly unauthenticated */
+        .authenticated .auth-bar {
+            display: none;
         }
         .auth-bar input {
             font-family: var(--font-body), sans-serif;
@@ -216,7 +222,7 @@
     </div>
 
     <div class="auth-bar">
-        <input type="password" id="password" placeholder="Referee Password">
+        <input type="password" id="password" placeholder="Password">
         <button id="login-btn">Login</button>
     </div>
 
