@@ -155,6 +155,81 @@
         .authenticated .score-btn {
             display: inline-flex;
         }
+        .admin-only {
+            display: none;
+            margin-top: 24px;
+            margin-bottom: 24px;
+            z-index: 2;
+            width: 90%;
+            max-width: 600px;
+        }
+        .authenticated .admin-only {
+            display: block;
+        }
+
+        .admin-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+
+        .admin-grid-label {
+            grid-column: 1 / -1;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .admin-only button {
+            width: 100%;
+            padding: 14px;
+            font-family: var(--font-heading);
+            font-size: 16px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: white;
+            background-color: #000;
+            border: 3px solid white;
+            cursor: pointer;
+        }
+
+        #event-gay {
+            border-image: linear-gradient(to right, red, orange, yellow, green, blue, indigo, violet) 1;
+        }
+
+        #mode-rave {
+            border-style: dashed;
+        }
+
+        @keyframes rave-toasters {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+        @keyframes rave-poppers {
+            0%, 49% { opacity: 0; }
+            50%, 100% { opacity: 1; }
+        }
+        .mode-rave .toasters .on {
+            animation: rave-toasters 0.15s steps(1) infinite;
+        }
+        .mode-rave .poppers .on {
+            animation: rave-poppers 0.15s steps(1) infinite;
+        }
+        @keyframes rainbow-shift {
+            0% { background-position: 0% center; }
+            100% { background-position: 200% center; }
+        }
+        .gay-active .on {
+            background: linear-gradient(to right, #ff0000, #ff7f00, #ffff00, #00ff00, #0000ff, #4b0082, #8b00ff, #ff0000);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: none !important;
+            animation: rainbow-shift 3s linear infinite;
+        }
         .auth-bar {
             display: flex;
             justify-content: center;
@@ -218,6 +293,19 @@
                 </span>
             </div>
             <button class="score-btn" id="poppers-minus">-</button>
+        </div>
+    </div>
+
+    <div class="admin-only">
+        <div class="admin-grid">
+            <div class="admin-grid-label">Modes</div>
+            <button id="mode-normal">NORMAL</button>
+            <button id="mode-rave">RAVE</button>
+        </div>
+        <div class="admin-grid">
+            <div class="admin-grid-label">Events</div>
+            <button id="event-gay">GAY</button>
+            <button id="event-fireworks">FIREWORKS</button>
         </div>
     </div>
 

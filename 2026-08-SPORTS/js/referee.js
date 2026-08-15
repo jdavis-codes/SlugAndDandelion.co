@@ -15,6 +15,36 @@ let updateDebounceTimer = null;
 let isDirty = false;
 let dirtyResetTimer = null;
 
+let eventTimer = null;
+
+function handleEventAndMode(mode, event, triggeredAt) {
+  document.body.classList.remove("rave-active", "gay-active");
+  if (eventTimer) {
+    clearTimeout(eventTimer);
+    eventTimer = null;
+  }
+
+  // Remove any previous mode-{name} class
+  document.body.className = document.body.className.replace(/\bmode-\S+/g, "");
+  const cleanMode = String(mode || "NORMAL").trim().toUpperCase();
+  document.body.classList.add(`mode-${cleanMode.toLowerCase()}`);
+
+  if (event && triggeredAt) {
+    const cleanEvent = String(event).trim().toUpperCase();
+    const triggerTime = new Date(triggeredAt).getTime();
+    const elapsed = Date.now() - triggerTime;
+    const duration = 6000; // 6s transient
+    const remaining = duration - elapsed;
+
+    if (remaining > 0) {
+      document.body.classList.add(`${cleanEvent.toLowerCase()}-active`);
+      eventTimer = setTimeout(() => {
+        document.body.classList.remove(`${cleanEvent.toLowerCase()}-active`);
+      }, remaining);
+    }
+  }
+}
+
 function getConfig() {
   const cfg = window.SD_CONFIG || globalThis.SD_CONFIG || {};
   return {
@@ -90,26 +120,34 @@ if (supabase) {
     document.body.classList.add("unauthenticated");
   }
 
-  supabase
-    .from("game_scores")
-    .select("toasters_score,poppers_score")
-    .eq("id", 1)
-    .maybeSingle()
-    .then(({ data }) => {
-      isLoaded = true;
-      if (data && !isDirty) {
-        toastersScore = data.toasters_score ?? 0;
-        poppersScore = data.poppers_score ?? 0;
-        animateScoresDown(toastersScore, poppersScore);
-      }
+  // Load scores & modes in parallel
+  Promise.all([
+    supabase.from("game_scores").select("toasters_score,poppers_score").eq("id", 1).maybeSingle(),
+    supabase.from("game_modes").select("current_mode,active_event,event_triggered_at").eq("id", 1).maybeSingle()
+  ]).then(([{ data: scoreData }, { data: modeData }]) => {
+    isLoaded = true;
+    if (scoreData && !isDirty) {
+      toastersScore = scoreData.toasters_score ?? 0;
+      poppersScore = scoreData.poppers_score ?? 0;
+      animateScoresDown(toastersScore, poppersScore);
+    }
+    if (modeData) {
+      handleEventAndMode(modeData.current_mode, modeData.active_event, modeData.event_triggered_at);
+    }
 
-      const savedPassword = sessionStorage.getItem("sd_referee_password");
-      if (savedPassword) {
+    const savedPassword = sessionStorage.getItem("sd_referee_password");
+    if (savedPassword) {
+      if (scoreData) {
         passwordInput.value = savedPassword;
         verifyPassword(savedPassword);
+      } else {
+        document.body.classList.add("unauthenticated");
+        sessionStorage.removeItem("sd_referee_password");
       }
-    });
+    }
+  });
 
+  // Listen to scores changes
   supabase
     .channel("game_scores_realtime")
     .on(
@@ -125,25 +163,43 @@ if (supabase) {
       }
     )
     .subscribe();
+
+  // Listen to modes changes separately
+  supabase
+    .channel("game_modes_realtime")
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "game_modes" },
+      (payload) => {
+        const row = payload.new;
+        if (row) {
+          handleEventAndMode(row.current_mode, row.active_event, row.event_triggered_at);
+        }
+      }
+    )
+    .subscribe();
 }
 
 async function verifyPassword(password) {
   if (!supabase || !password) {
     document.body.classList.add("unauthenticated");
+    console.warn("[Referee] Missing Supabase client or password.");
     return;
   }
   
   if (!isLoaded) {
-    const { data } = await supabase
-      .from("game_scores")
-      .select("toasters_score,poppers_score")
-      .eq("id", 1)
-      .maybeSingle();
+    const [{ data: scoreData }, { data: modeData }] = await Promise.all([
+      supabase.from("game_scores").select("toasters_score,poppers_score").eq("id", 1).maybeSingle(),
+      supabase.from("game_modes").select("current_mode,active_event,event_triggered_at").eq("id", 1).maybeSingle()
+    ]);
     isLoaded = true;
-    if (data && !isDirty) {
-      toastersScore = data.toasters_score ?? 0;
-      poppersScore = data.poppers_score ?? 0;
+    if (scoreData && !isDirty) {
+      toastersScore = scoreData.toasters_score ?? 0;
+      poppersScore = scoreData.poppers_score ?? 0;
       animateScoresDown(toastersScore, poppersScore);
+    }
+    if (modeData) {
+      handleEventAndMode(modeData.current_mode, modeData.active_event, modeData.event_triggered_at);
     }
   }
 
@@ -154,11 +210,13 @@ async function verifyPassword(password) {
   });
 
   if (!error) {
+    console.info("[Referee] Password verified.");
     document.body.classList.remove("unauthenticated");
     document.body.classList.add("authenticated");
     sessionStorage.setItem("sd_referee_password", password);
     if (passwordInput) passwordInput.value = password;
   } else {
+    console.error("[Referee] Password verify failed:", error);
     document.body.classList.remove("authenticated");
     document.body.classList.add("unauthenticated");
     sessionStorage.removeItem("sd_referee_password");
@@ -169,11 +227,17 @@ async function sendScoreUpdateRemote() {
   if (!supabase) return;
 
   const password = passwordInput ? passwordInput.value : "";
-  await supabase.rpc("update_game_score", {
+  const { error } = await supabase.rpc("update_game_score", {
     p_toasters: toastersScore,
     p_poppers: poppersScore,
     p_password: password
   });
+
+  if (error) {
+    console.error("[Referee] update_game_score failed:", error);
+  } else {
+    console.info("[Referee] update_game_score ok", { toastersScore, poppersScore });
+  }
 
   if (dirtyResetTimer) clearTimeout(dirtyResetTimer);
   dirtyResetTimer = setTimeout(() => {
@@ -193,10 +257,46 @@ async function sendScoreUpdate(newToasters, newPoppers) {
   updateDebounceTimer = setTimeout(sendScoreUpdateRemote, 350);
 }
 
+async function sendModeOrEventUpdate(mode, event) {
+  if (!supabase) return;
+  const password = passwordInput ? passwordInput.value : "";
+  console.info("[Referee] set_game_mode request", { mode, event, hasPassword: !!password });
+
+  const { error } = await supabase.rpc("set_game_mode", {
+    p_mode: mode,
+    p_event: event,
+    p_password: password
+  });
+
+  if (error) {
+    console.error("[Referee] set_game_mode failed:", error);
+    return;
+  }
+
+  console.info("[Referee] set_game_mode ok", { mode, event });
+
+  const { data: modeData, error: readBackError } = await supabase
+    .from("game_modes")
+    .select("current_mode,active_event,event_triggered_at,updated_at")
+    .eq("id", 1)
+    .maybeSingle();
+
+  if (readBackError) {
+    console.error("[Referee] game_modes readback failed:", readBackError);
+  } else {
+    console.info("[Referee] game_modes readback", modeData);
+  }
+}
+
 document.getElementById("toasters-plus")?.addEventListener("click", () => sendScoreUpdate(toastersScore + 1, poppersScore));
 document.getElementById("toasters-minus")?.addEventListener("click", () => sendScoreUpdate(toastersScore - 1, poppersScore));
 document.getElementById("poppers-plus")?.addEventListener("click", () => sendScoreUpdate(toastersScore, poppersScore + 1));
 document.getElementById("poppers-minus")?.addEventListener("click", () => sendScoreUpdate(toastersScore, poppersScore - 1));
+
+document.getElementById("mode-normal")?.addEventListener("click", () => sendModeOrEventUpdate("NORMAL", null));
+document.getElementById("mode-rave")?.addEventListener("click", () => sendModeOrEventUpdate("RAVE", null));
+document.getElementById("event-gay")?.addEventListener("click", () => sendModeOrEventUpdate(null, "GAY"));
+document.getElementById("event-fireworks")?.addEventListener("click", () => sendModeOrEventUpdate(null, "FIREWORKS"));
 
 loginBtn?.addEventListener("click", () => {
   verifyPassword(passwordInput ? passwordInput.value : "");

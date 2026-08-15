@@ -239,12 +239,41 @@ on public.game_scores for select
 to anon, authenticated
 using (true);
 
-do 93428
+-- ── Game Day Modes/Events ───────────────────────────────────────────────────
+
+create table if not exists public.game_modes (
+  id             int primary key check (id = 1),
+  current_mode   text        not null default 'NORMAL',
+  active_event   text        default null,
+  event_triggered_at timestamptz default null,
+  updated_at     timestamptz not null default now()
+);
+
+insert into public.game_modes (id) values (1) on conflict (id) do nothing;
+
+alter table public.game_modes enable row level security;
+
+grant select on public.game_modes to anon, authenticated;
+
+drop policy if exists "Public read game modes" on public.game_modes;
+create policy "Public read game modes"
+on public.game_modes for select
+to anon, authenticated
+using (true);
+
+do $$
 begin
   alter publication supabase_realtime add table public.game_scores;
 exception
   when duplicate_object then null;
-end 93428;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.game_modes;
+exception
+  when duplicate_object then null;
+end $$;
 
 create table if not exists public.referee_auth (
   id            int  primary key check (id = 1),
@@ -252,6 +281,9 @@ create table if not exists public.referee_auth (
 );
 
 alter table public.referee_auth enable row level security;
+
+drop function if exists public.update_game_score(int, int, text);
+drop function if exists public.update_game_score(int, int, text, text, text);
 
 create or replace function public.update_game_score(
   p_toasters int,
@@ -262,7 +294,7 @@ returns void
 language plpgsql
 security definer
 set search_path = public
-as 93428
+as $$
 declare
   stored_hash text;
 begin
@@ -279,7 +311,38 @@ begin
          updated_at     = now()
    where id = 1;
 end;
-93428;
+$$;
+
+create or replace function public.set_game_mode(
+  p_mode     text default null,
+  p_event    text default null,
+  p_password text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  stored_hash text;
+begin
+  select password_hash into stored_hash from public.referee_auth where id = 1;
+
+  if stored_hash is null
+     or extensions.crypt(coalesce(p_password, ''), stored_hash) <> stored_hash then
+    raise exception 'Unauthorized' using errcode = '42501';
+  end if;
+
+  update public.game_modes
+     set current_mode   = coalesce(p_mode, current_mode),
+         active_event   = p_event,
+         event_triggered_at = case when p_event is not null then now() else event_triggered_at end,
+         updated_at     = now()
+   where id = 1;
+end;
+$$;
 
 revoke all on function public.update_game_score(int, int, text) from public;
 grant execute on function public.update_game_score(int, int, text) to anon, authenticated;
+revoke all on function public.set_game_mode(text, text, text) from public;
+grant execute on function public.set_game_mode(text, text, text) to anon, authenticated;
