@@ -582,9 +582,10 @@
   const mainEl = document.querySelector("main");
   const clockEl = document.querySelector(".clock");
   const clockParts = [...document.querySelectorAll(".clock-body, .clock-front")];
-  // The clock photo (450 x 350): the slot runs from (128, 24) rising 0.0598
-  // per pixel to the right; a card stands in it from x 145, 150 wide.
-  const PUNCH = { width: 450, slotX: 128, slotY: 24, rise: 0.0598, cardX: 145, cardW: 150 };
+  // The clock photo (450 x 350): the card slot is in its lower front, along
+  // the top edge of the drawer front, which runs from (140, 246) rising 0.065
+  // per pixel to the right; a card stands in it from x 145, 190 wide.
+  const PUNCH = { width: 450, slotX: 140, slotY: 246, rise: 0.065, cardX: 145, cardW: 190 };
 
   const css = (m) => `matrix(${m.a}, ${m.b}, ${m.c}, ${m.d}, ${m.e}, ${m.f})`;
   const lerp = (p, q, t) => new DOMMatrix(["a", "b", "c", "d", "e", "f"].map((k) => p[k] + (q[k] - p[k]) * t));
@@ -660,8 +661,8 @@
     ghost.style.opacity = "0";
 
     // Over to the clock: shrinking to the slot's width and settling upright,
-    // hovering just clear of the card guide.
-    const hover = clockPose(w, h, -22);
+    // just above the slot in front of the clock.
+    const hover = clockPose(w, h, -26);
     await go(
       [
         { transform: css(paper), opacity: 0 },
@@ -674,7 +675,7 @@
 
     // Down into the slot, the clock's front hiding what goes in. Clunk.
     flyer.classList.remove("over");
-    const inside = clockPose(w, h, (PUNCH.cardW * h) / w * 0.7);
+    const inside = clockPose(w, h, 78); // as deep as the clock is tall below the slot
     await go([hover, inside], 420, "cubic-bezier(0.55, 0, 0.9, 0.5)");
     sfx("punch");
     flyer.classList.remove("unstamped");
