@@ -560,30 +560,35 @@
     );
     lining.position.y = S.height / 2;
     eraserCarton.add(walls, lining);
-    // A flap is hinged along one top edge and, shut, lies over the opening.
-    // Each reaches halfway across the box's depth, like a normal carton.
-    const reach = S.depth / 2;
-    const flap = (hingeX, hingeZ, along, stack) => {
+    // A flap is hinged along one top edge and, shut, lies over the opening:
+    // printed on top, plain board underneath. The back flap is the lid and
+    // spans the whole opening; the front one reaches halfway; the side dust
+    // flaps reach halfway too and taper, their ends cut at an angle.
+    const blueTop = card(null, 0x1b5fb4, THREE.FrontSide);
+    const boardUnder = card(null, 0xd8d1c2, THREE.BackSide);
+    const flap = (hingeX, hingeZ, stack, outline) => {
       const hinge = new THREE.Group();
       hinge.position.set(hingeX, S.height + stack, hingeZ);
-      const sideways = along === "x";
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(sideways ? reach : S.width, 1, sideways ? S.depth : reach),
-        [board, board, blue, board, board, board] // printed on top, plain underneath
-      );
-      // Shut, the flap points in towards the middle of the opening.
-      if (sideways) mesh.position.x = (hingeX < 0 ? 1 : -1) * (reach / 2);
-      else mesh.position.z = (hingeZ < 0 ? 1 : -1) * (reach / 2);
-      hinge.add(mesh);
+      // outline: corners as [x, z] from the hinge, flat in the opening.
+      const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)));
+      const geometry = new THREE.ShapeGeometry(shape);
+      for (const material of [blueTop, boardUnder]) {
+        const face = new THREE.Mesh(geometry, material);
+        face.rotation.x = -Math.PI / 2; // lie flat, top side up
+        hinge.add(face);
+      }
       eraserCarton.add(hinge);
       return hinge;
     };
+    const W = S.width / 2;
+    const half = S.depth / 2;
+    const taper = half * 0.5; // how much each angled end cuts back
     // Stacked as a closed carton is: the back flap on top, then the sides, then the front.
     const flaps = {
-      back: flap(0, -S.depth / 2, "z", 2.4),
-      left: flap(-S.width / 2, 0, "x", 1.4),
-      right: flap(S.width / 2, 0, "x", 1.4),
-      front: flap(0, S.depth / 2, "z", 0.4),
+      back: flap(0, -half, 2.4, [[-W, 0], [W, 0], [W, S.depth], [-W, S.depth]]),
+      left: flap(-W, 0, 1.4, [[0, -half], [0, half], [half, half - taper], [half, -half + taper]]),
+      right: flap(W, 0, 1.4, [[0, -half], [0, half], [-half, half - taper], [-half, -half + taper]]),
+      front: flap(0, half, 0.4, [[-W, 0], [W, 0], [W, -half], [-W, -half]]),
     };
     const eraser = posed(
       new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }))
