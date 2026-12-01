@@ -514,7 +514,8 @@
     // With room beside the page the crayons come out in the bottom right
     // corner; on upright phones, in the middle of the bottom edge.
     const wide = sideBySide();
-    const centre = wide ? window.innerWidth - width / 2 - 40 : window.innerWidth / 2;
+    // (Tucked right into the corner, a little past the edge, to keep the middle clear.)
+    const centre = wide ? window.innerWidth - width / 2 + width * 0.04 : window.innerWidth / 2;
     const l = { width, height, back, depth, gap, radius, step, centre, rest: -height * 0.34 };
     l.pageBelow = isParked() ? 0 : pageHeight() - scroller.scrollTop - window.innerHeight;
     // Hidden: sunk below the bottom of the page at the right, rolled so that
@@ -921,7 +922,9 @@
     // out too (on phones; on wide screens the crayons are off to the right).
     const floor = open && !sideBySide() ? ui.offsetHeight || 0 : 0;
     sponge.lift += (floor - sponge.lift) * (1 - Math.exp(-6 * dt));
-    const rest = { x: 14 + S.width / 2 + S.depth / 2, y: sponge.lift - S.height * 0.3 }; // room for the left flap
+    // Beside the page it tucks into the corner, its left flap off the edge;
+    // on upright phones it keeps room for that flap.
+    const rest = { x: sideBySide() ? S.width / 2 + 2 : 14 + S.width / 2 + S.depth / 2, y: sponge.lift - S.height * 0.3 };
     sponge.x = hidden.x + (rest.x - hidden.x) * rise;
     sponge.y = hidden.y + (rest.y - hidden.y) * rise;
     const roll = hiddenRoll * (1 - rise);
