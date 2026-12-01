@@ -510,7 +510,13 @@
     // plus half its depth (seen side on); its depth is about 0.176 of its width.
     const reach = (w) => (w / 2) * Math.cos(YAW) + 0.088 * w * Math.abs(Math.sin(YAW));
     let width = Math.min(window.innerWidth - 28, 580, smallHeight() * 1.05);
-    if (!sideBySide()) width = Math.min(width, window.innerWidth - 112); // room for the eraser box
+    if (!sideBySide()) {
+      // On upright phones it narrows to make room for the eraser box beside
+      // it as it comes out; put away it is its usual size, so it peeks out
+      // as it always did.
+      const k = Math.min(1, progress / 0.4);
+      width += (Math.min(width, window.innerWidth - 84) - width) * k * k * (3 - 2 * k);
+    }
     if (sideBySide()) {
       // Beside the page it stands in the corner, its far right corner at the
       // screen's edge, and no wider than leaves the cards in the rack clear.
@@ -534,7 +540,7 @@
     // its top right corner is the only thing poking up.
     const cornerUp = (width / 2) * Math.sin(HIDDEN_ROLL) + back * Math.cos(HIDDEN_ROLL);
     const cornerAcross = (width / 2) * Math.cos(HIDDEN_ROLL) - back * Math.sin(HIDDEN_ROLL);
-    l.hidden = { x: window.innerWidth - 64 - cornerAcross, y: 88 - cornerUp - l.pageBelow }; // ("Different Brilliant Colors" peeks out)
+    l.hidden = { x: window.innerWidth - 64 - cornerAcross, y: (sideBySide() ? 88 : 50) - cornerUp - l.pageBelow }; // (beside the page, "Different Brilliant Colors" peeks out; upright phones, just the corner)
     return l;
   }
 
@@ -936,14 +942,18 @@
     };
     // On big screens the box comes out as much bigger as the crayon box does.
     // (On desktop half as big again, so it holds its own beside the crayons.)
-    const big = sideBySide() ? Math.max(1, l.width / 362) * (window.innerWidth >= 760 ? 1.3 : 1) : 0.66;
+    // On upright phones it is smaller beside the crayons once out, but its
+    // usual size put away, so it peeks out as it always did.
+    const big = sideBySide()
+      ? Math.max(1, l.width / 362) * (window.innerWidth >= 760 ? 1.3 : 1)
+      : 1 + (0.8 - 1) * ease(0, 0.4);
     const S = { ...SPONGE, width: SPONGE.width * big, height: SPONGE.height * big, depth: SPONGE.depth * big };
     const rise = ease(0, 0.4);
     const hiddenRoll = S.roll;
     // Hidden: only its top left corner pokes up at the bottom left of the page.
     const hidden = {
       x: 58 + (S.width / 2) * Math.cos(hiddenRoll) + S.height * Math.sin(hiddenRoll),
-      y: 82 + (S.width / 2) * Math.sin(hiddenRoll) - S.height * Math.cos(hiddenRoll) - l.pageBelow,
+      y: (sideBySide() ? 82 : 48) + (S.width / 2) * Math.sin(hiddenRoll) - S.height * Math.cos(hiddenRoll) - l.pageBelow,
     };
     // Out: at the bottom left of the screen, above the crayon box if that is
     // out too (on phones; on wide screens the crayons are off to the right).
@@ -951,7 +961,8 @@
     sponge.lift += (floor - sponge.lift) * (1 - Math.exp(-6 * dt));
     // Beside the page it tucks into the corner, its left flap off the edge;
     // on upright phones it keeps room for that flap.
-    const rest = { x: S.width / 2 + S.depth / 4 + 6, y: sponge.lift - S.height * 0.3 };
+    // (On upright phones its left side goes a little off the edge, for room.)
+    const rest = { x: S.width / 2 + S.depth / 4 + 6 - (sideBySide() ? 0 : S.width * 0.2), y: sponge.lift - S.height * 0.3 };
     sponge.x = hidden.x + (rest.x - hidden.x) * rise;
     sponge.y = hidden.y + (rest.y - hidden.y) * rise;
     const roll = hiddenRoll * (1 - rise);
