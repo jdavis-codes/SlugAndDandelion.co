@@ -192,7 +192,8 @@
 
   // The magic eraser is a brush: whatever part of a scribble the pad passes
   // over comes off, whoever drew it, and the rest of the stroke stays.
-  const RUB = 34; // the pad's reach, in pixels
+  const RUB = 34; // the pad's reach, in pixels (at its smallest)
+  let padSize = 1; // how much bigger than that the pad in hand is drawn
 
   // What is left of a stroke's points once everything within `reach` of
   // (x, y) is gone: a list of point runs, or null if nothing was touched.
@@ -218,13 +219,13 @@
     // The pad is held by its corner, so it rubs a little in from the
     // pointer, under the pad itself, turning as the pad swings.
     const roll = sponge.pad ? sponge.pad.roll : 0;
-    const clientX = event.clientX + 9 * (Math.cos(roll) + Math.sin(roll));
-    const clientY = event.clientY + 9 * (Math.cos(roll) - Math.sin(roll));
+    const clientX = event.clientX + 9 * padSize * (Math.cos(roll) + Math.sin(roll));
+    const clientY = event.clientY + 9 * padSize * (Math.cos(roll) - Math.sin(roll));
     const [x, y] = wallPoint({ clientX, clientY });
     let changed = false;
     const next = [];
     for (const s of wallStrokes) {
-      const runs = s.b < y - RUB || s.t > y + RUB ? null : cut(s.p, x, y, RUB);
+      const runs = s.b < y - RUB * padSize || s.t > y + RUB * padSize ? null : cut(s.p, x, y, RUB * padSize);
       if (!runs) {
         next.push(s);
         continue;
@@ -239,7 +240,7 @@
     }
     if (changed) {
       wallStrokes = next;
-      queueWall({ t: y - RUB, b: y + RUB });
+      queueWall({ t: y - RUB * padSize, b: y + RUB * padSize });
     }
 
     // On cards, only your own: other people's are theirs (the hosts tidy up).
@@ -247,7 +248,7 @@
     const at = card && window.SDRack.point(card, clientX, clientY);
     if (at) {
       const strokes = card.rsvp.strokes;
-      const reach = RUB / (card.offsetWidth / 197); // the same reach in card units
+      const reach = RUB * padSize / (card.offsetWidth / 197); // the same reach in card units
       let touched = false;
       const left = strokes.flatMap((s) => {
         const runs = cut(s.p, at.x, at.y, reach);
@@ -916,7 +917,9 @@
       const k = Math.min(1, Math.max(0, (spongeProgress - from) / (to - from)));
       return k * k * (3 - 2 * k);
     };
-    const S = SPONGE;
+    // On big screens the box comes out as much bigger as the crayon box does.
+    const big = Math.max(1, l.width / 362);
+    const S = { ...SPONGE, width: SPONGE.width * big, height: SPONGE.height * big, depth: SPONGE.depth * big };
     const rise = ease(0, 0.4);
     const hiddenRoll = S.roll;
     // Hidden: only its top left corner pokes up at the bottom left of the page.
@@ -938,6 +941,7 @@
     const yaw = S.yaw * rise;
     b.eraserCarton.position.set(sponge.x, sponge.y, 1100);
     b.eraserCarton.rotation.set(tip, yaw, roll);
+    b.eraserCarton.scale.setScalar(big);
     // The flaps open one after another, each swinging up and over until it
     // lies out flat (just past, as card does), like a box opened out into its net.
     const flat = Math.PI + 0.18;
@@ -951,11 +955,13 @@
     // each other; as each opens it drops onto the box's edge so no gap shows.
     for (const hinge of Object.values(f)) {
       const opened = Math.min(1, (Math.abs(hinge.rotation.x) + Math.abs(hinge.rotation.z)) / 0.3);
-      hinge.position.y = S.height + hinge.userData.stack * (1 - opened);
+      hinge.position.y = SPONGE.height + hinge.userData.stack * (1 - opened); // (the carton's own units)
     }
     if (spongeOpen && spongeProgress === 1) {
       eraserUi.hidden = false;
       eraserUi.style.bottom = `${Math.max(0, Math.round(sponge.lift))}px`;
+      eraserUi.style.width = `${Math.round(230 * big)}px`;
+      eraserUi.style.height = `${Math.round(196 * big)}px`;
     }
 
     // The pad: standing in the box with its top showing, or flat under the
@@ -973,8 +979,12 @@
     // and scrubbing swings it back and forth about that grip. The pose below
     // is of the grip; the pad's middle is worked out from it.
     const { Vector3, Euler } = three.THREE;
-    const [padW, padH, padD] = S.pad;
-    const GRIP = 15; // how far in from the corner it is held
+    // In hand on a big screen the pad is drawn 2.5 times its size (and rubs
+    // that much wider); in the box it matches the box.
+    const padWant = held === ERASER && big > 1 ? 2.5 : big;
+    padSize += (padWant - padSize) * (1 - Math.exp(-10 * dt));
+    const [padW, padH, padD] = SPONGE.pad.map((n) => n * padSize);
+    const GRIP = 15 * padSize; // how far in from the corner it is held
     const corner = new Vector3(padW / 2 - GRIP, -(padH / 2 - GRIP), -padD / 2); // from the grip to the middle
     const middleFrom = (pose) => corner.clone().applyEuler(new Euler(pose.tip, pose.yaw, pose.roll, "ZXY"));
     // Scrubbing is never quite regular: the pace and the size of the swing
@@ -1009,10 +1019,10 @@
     const toMiddle = middleFrom(pad);
     b.eraser.position.set(pad.x + toMiddle.x, pad.y + toMiddle.y, pad.z + toMiddle.z);
     b.eraser.rotation.set(pad.tip, pad.yaw, pad.roll);
-    b.eraser.scale.set(...S.pad);
+    b.eraser.scale.set(padW, padH, padD);
     // Its outline, while it is in hand: 4px all round.
     b.padHalo.visible = held === ERASER;
-    b.padHalo.scale.set(1 + 8 / S.pad[0], 1 + 8 / S.pad[1], 1 + 8 / S.pad[2]);
+    b.padHalo.scale.set(1 + 8 / padW, 1 + 8 / padH, 1 + 8 / padD);
 
     three.crayons.forEach((crayon, i) => {
       // Where this crayon wants its tip, and how it wants to lean.
