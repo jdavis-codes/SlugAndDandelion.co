@@ -571,8 +571,51 @@
 
   // The paper card tips back and dissolves while its time card, full length
   // the whole way, swings over to the rack and slides down into the pocket.
+  // ── Filing: punch in at the clock, then into the rack ─────────────────────
+  // A copy of the card ("flyer") does the travelling, moved by a 2D matrix in
+  // main's coordinates so it scrolls with the page. Each stop is worked out
+  // from where things really are: in the clock it stands in the card slot,
+  // its bottom edge along the slot and its sides upright, as in the photo's
+  // angle; at the rack it takes on its pocket's own slant and lean exactly,
+  // so the real card can take over without a jump.
+
+  const mainEl = document.querySelector("main");
+  const clockEl = document.querySelector(".clock");
+  const clockParts = [...document.querySelectorAll(".clock-body, .clock-front")];
+  // The clock photo (450 x 350): the slot runs from (128, 24) rising 0.0598
+  // per pixel to the right; a card stands in it from x 145, 150 wide.
+  const PUNCH = { width: 450, slotX: 128, slotY: 24, rise: 0.0598, cardX: 145, cardW: 150 };
+
+  const css = (m) => `matrix(${m.a}, ${m.b}, ${m.c}, ${m.d}, ${m.e}, ${m.f})`;
+  const lerp = (p, q, t) => new DOMMatrix(["a", "b", "c", "d", "e", "f"].map((k) => p[k] + (q[k] - p[k]) * t));
+  // A matrix part way from p to q, turned `deg` about the card's middle.
+  const between = (p, q, t, deg, w, h) => lerp(p, q, t).translate(w / 2, h / 2).rotate(deg).translate(-w / 2, -h / 2);
+
+  // In the clock's slot, `down` photo pixels below resting on it (negative: above).
+  function clockPose(w, h, down) {
+    const box = clockEl.getBoundingClientRect();
+    const main = mainEl.getBoundingClientRect();
+    const k = box.width / PUNCH.width;
+    const s = (PUNCH.cardW * k) / w;
+    const x = box.left + PUNCH.cardX * k - main.left;
+    const y = box.top + (PUNCH.slotY - (PUNCH.cardX - PUNCH.slotX) * PUNCH.rise + down) * k - main.top;
+    return new DOMMatrix([s, -s * PUNCH.rise, 0, s, x, y - s * h]);
+  }
+
+  // Exactly where the real card is, `lift` pixels up its pocket.
+  function pocketPose(card, lift) {
+    const frame = card.closest(".slot").frame;
+    const u = rackEl.clientWidth / PHOTO_WIDTH;
+    const rack = rackEl.getBoundingClientRect();
+    const main = mainEl.getBoundingClientRect();
+    return new DOMMatrix()
+      .translate(rack.left + frame.x * u - main.left, rack.top + frame.y * u - main.top)
+      .multiply(new DOMMatrix([1, frame.slope, frame.lean * frame.scale, frame.scale, 0, 0]))
+      .translate(card.offsetLeft, card.offsetTop + lift);
+  }
+
   async function flyIntoPocket(ghost, target) {
-    target.closest(".slot").scrollIntoView({ block: "center", behavior: "smooth" });
+    clockEl.scrollIntoView({ block: "center", behavior: "smooth" });
     await wait(550);
 
     const from = form.getBoundingClientRect();
@@ -586,45 +629,93 @@
     form.style.visibility = "hidden";
     await nextFrame();
 
-    // Lift off: tip back and swing sideways in 3D.
+    // Lift off: the paper card tips back and swings sideways in 3D.
     ghost.style.setProperty("--fly", "450ms");
     ghost.style.transform = "perspective(900px) translate3d(0, -24px, 0) rotateX(46deg) rotateY(-16deg) rotateZ(-5deg) scale(0.86)";
     await wait(360);
 
-    // The time card starts where the paper card is, as big as it and turned
-    // the same way. (Its slot is sheared, so the distance is converted first;
-    // the scale grows from the card's centre.)
+    // The time card appears where the paper card is, as wide as it.
     const u = rackEl.clientWidth / PHOTO_WIDTH;
-    const rest = target.getBoundingClientRect();
-    const grow = from.width / target.offsetWidth;
-    const move = intoSlot(target.closest(".slot").frame, from.left - rest.left, from.top - 24 - rest.top);
-    const tx = move.x + ((grow - 1) * target.offsetWidth) / 2;
-    const ty = move.y + ((grow - 1) * target.offsetHeight) / 2;
-    const pose = (x, y, turn, size) => `perspective(800px) translate3d(${x}px, ${y}px, 0) ${turn} scale(${size})`;
-    target.style.transition = "none";
-    target.style.transform = pose(tx, ty, "rotateX(42deg) rotateY(-30deg) rotateZ(-7deg)", grow);
-    await nextFrame();
+    const w = target.offsetWidth;
+    const h = target.offsetHeight;
+    const flyer = target.cloneNode(true);
+    flyer.classList.remove("pre", "out");
+    flyer.classList.add("flyer", "unstamped");
+    flyer.removeAttribute("tabindex");
+    flyer.setAttribute("aria-hidden", "true");
+    Object.assign(flyer.style, { left: "0", top: "0", translate: "none", transition: "none", width: `${w}px`, height: `${h}px` });
+    flyer.style.setProperty("--u", `${u}px`);
+    const main = mainEl.getBoundingClientRect();
+    const paper = new DOMMatrix([from.width / w, 0, 0, from.width / w, from.left - main.left, from.top - 24 - main.top]);
+    flyer.style.transform = css(paper);
+    mainEl.append(flyer);
 
-    // Swing round to hover just above the pocket, flat against the rack.
-    const above = -(target.offsetHeight - 8 * u);
-    target.style.transition = "transform 850ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease-out";
-    target.style.transform = pose(0, above, "rotateX(0deg) rotateY(0deg) rotateZ(0deg)", 1);
-    target.classList.remove("pre");
+    const go = (frames, duration, easing) => {
+      const run = flyer.animate(frames.map((m, i) => (m.transform ? m : { transform: css(m) })), { duration, easing, fill: "forwards" });
+      return run.finished;
+    };
+
     ghost.style.setProperty("--fly", "700ms");
     ghost.style.transform = "perspective(900px) translate3d(0, 30px, 0) rotateX(62deg) rotateY(-26deg) rotateZ(-8deg) scale(0.72)";
     ghost.style.opacity = "0";
-    await wait(760);
 
-    // Slide down into the pocket, behind its front.
-    sfx("slide");
-    target.style.transition = "transform 700ms cubic-bezier(0.16, 1, 0.3, 1)";
-    target.style.transform = pose(0, 0, "rotateX(0deg) rotateY(0deg) rotateZ(0deg)", 1);
-    await wait(730);
+    // Over to the clock: shrinking to the slot's width and settling upright,
+    // hovering just clear of the card guide.
+    const hover = clockPose(w, h, -22);
+    await go(
+      [
+        { transform: css(paper), opacity: 0 },
+        { transform: css(between(paper, hover, 0.45, -9, w, h)), opacity: 1, offset: 0.35 },
+        { transform: css(hover), opacity: 1 },
+      ],
+      900,
+      "cubic-bezier(0.3, 0.7, 0.3, 1)"
+    );
 
-    ghost.remove();
+    // Down into the slot, the clock's front hiding what goes in. Clunk.
+    flyer.classList.remove("over");
+    const inside = clockPose(w, h, (PUNCH.cardW * h) / w * 0.7);
+    await go([hover, inside], 420, "cubic-bezier(0.55, 0, 0.9, 0.5)");
+    sfx("punch");
+    flyer.classList.remove("unstamped");
+    for (const part of clockParts) {
+      part.animate(
+        [{ translate: "0 0" }, { translate: "0 3px" }, { translate: "-1px 1px" }, { translate: "0 0" }],
+        { duration: 240, easing: "ease-out" }
+      );
+    }
+    await wait(300);
+
+    // Back up out of the slot, stamped.
+    await go([inside, hover], 380, "cubic-bezier(0.2, 0.8, 0.3, 1)");
+
+    // Over to its pocket, the page following along, to hover just above it.
+    flyer.classList.add("over");
+    target.closest(".slot").scrollIntoView({ block: "center", behavior: "smooth" });
+    const above = -(h - 8 * u);
+    const atPocket = pocketPose(target, above);
+    await go(
+      [
+        { transform: css(hover) },
+        { transform: css(between(hover, atPocket, 0.5, 7, w, h)), offset: 0.5 },
+        { transform: css(atPocket) },
+      ],
+      950,
+      "cubic-bezier(0.45, 0, 0.25, 1)"
+    );
+
+    // The real card takes over, exactly where the copy is, and slides in.
     target.style.transition = "none";
-    target.style.transform = "";
+    target.style.translate = `0 ${above}px`;
+    target.classList.remove("pre");
+    flyer.remove();
+    ghost.remove();
     target.getBoundingClientRect();
+    await nextFrame();
+    sfx("slide");
+    target.style.transition = "translate 700ms cubic-bezier(0.16, 1, 0.3, 1)";
+    target.style.translate = "";
+    await wait(730);
     target.style.transition = "";
   }
 
@@ -705,7 +796,7 @@
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.error || "Something went wrong.");
       if (data.id && data.key) rememberCard(data.id, data.key);
-      sfx("punch"); // the time clock stamps it
+      if (reducedMotion()) sfx("punch"); // otherwise it sounds as the clock stamps it
       await fileCard(data);
     } catch (err) {
       setStatus(err.message || "Something went wrong. Try again?", true);

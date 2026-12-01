@@ -109,6 +109,11 @@
             <section class="attendance" aria-labelledby="attendance-title">
                 <h2 id="attendance-title">Attendance Record <span id="headcount"></span></h2>
                 <p id="filed" role="status" hidden>Your attendance has been recorded. <button type="button" class="text-button" id="file-another">File another card</button></p>
+                <!-- The time clock every card is punched in before it is filed. -->
+                <div class="clock" aria-hidden="true">
+                    <div class="clock-body"></div>
+                    <div class="clock-front"></div>
+                </div>
                 <div class="rack">
                     <div class="rack-inner">
                         <div class="rack-photo" id="rack-upper"></div>
