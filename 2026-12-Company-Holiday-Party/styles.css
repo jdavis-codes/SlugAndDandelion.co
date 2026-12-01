@@ -422,8 +422,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
   left: calc(9 * var(--u));
   top: calc(4 * var(--u));
   color: #5d3f8f;
-  font: bold calc(8.5 * var(--u)) "Courier New", Courier, monospace;
-  letter-spacing: 0.08em;
+  font: calc(8.5 * var(--u)) "OCR A Std", "Courier New", Courier, monospace;
+  letter-spacing: 0.04em;
   opacity: 0.82;
   text-shadow: 0 0 calc(0.6 * var(--u)) rgba(93, 63, 143, 0.6);
   pointer-events: none;
