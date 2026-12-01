@@ -315,7 +315,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
   position: absolute;
   left: 0;
   top: 0;
-  width: 80%; /* the card is 17–223 of the pocket's 292 */
+  width: 80%; /* the card is 26–223 of the pocket's 292 */
   height: 520%;
   overflow: hidden;
   /* Below the lip, which steps down at the number tab. */
@@ -351,9 +351,9 @@ button:disabled { opacity: 0.6; cursor: wait; }
    straight up so the message to the boss can be read. */
 .timecard {
   position: absolute;
-  left: calc((17 + var(--nudge, 0)) * var(--u));
+  left: calc((26 + var(--nudge, 0)) * var(--u));
   top: calc(-13 * var(--u));
-  width: calc(206 * var(--u));
+  width: calc(197 * var(--u)); /* tucked 9 in from the pocket's left wall */
   height: calc(210 * var(--u));
   pointer-events: auto;
   padding: calc(4 * var(--u)) calc(6 * var(--u)) 0;
@@ -409,7 +409,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
 
 .timecard-head {
   height: calc(29 * var(--u));
-  padding-left: calc(73 * var(--u));
+  padding-left: calc(64 * var(--u));
   white-space: nowrap;
 }
 

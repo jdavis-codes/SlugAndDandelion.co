@@ -120,7 +120,7 @@
     if (!svg) {
       svg = document.createElementNS(SVG, "svg");
       svg.setAttribute("class", "doodle");
-      svg.setAttribute("viewBox", "0 0 206 207");
+      svg.setAttribute("viewBox", "0 0 197 207");
       svg.setAttribute("preserveAspectRatio", "none");
       card.append(svg);
     }
@@ -147,7 +147,7 @@
       const lift = parseFloat(getComputedStyle(card).translate.split(" ")[1]) || 0;
       const x = at.x - card.offsetLeft / u;
       const y = at.y - (card.offsetTop + lift) / u - 3; // 3: the coloured top edge
-      return x >= 0 && x <= 206 && y >= 0 && y <= 207 ? { x, y } : null;
+      return x >= 0 && x <= 197 && y >= 0 && y <= 207 ? { x, y } : null;
     },
     paint: paintDoodle,
     // The magic eraser: anyone may take strokes off any card.

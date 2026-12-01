@@ -218,7 +218,7 @@
     const at = card && window.SDRack.point(card, clientX, clientY);
     if (at) {
       const strokes = card.rsvp.strokes;
-      const reach = RUB / (card.offsetWidth / 206); // the same reach in card units
+      const reach = RUB / (card.offsetWidth / 197); // the same reach in card units
       let touched = false;
       const left = strokes.flatMap((s) => {
         const runs = cut(s.p, at.x, at.y, reach);
