@@ -525,13 +525,13 @@
     // With room beside the page the crayons come out in the bottom right
     // corner; on upright phones, in the middle of the bottom edge.
     const centre = wide ? window.innerWidth - reach(width) : window.innerWidth / 2;
-    const l = { width, height, back, depth, gap, radius, step, centre, rest: -height * 0.34 };
+    const l = { width, height, back, depth, gap, radius, step, centre, rest: -height * 0.1 }; // (high enough that "Big Box of Crayons" shows)
     l.pageBelow = isParked() ? 0 : pageHeight() - scroller.scrollTop - window.innerHeight;
     // Hidden: sunk below the bottom of the page at the right, rolled so that
     // its top right corner is the only thing poking up.
     const cornerUp = (width / 2) * Math.sin(HIDDEN_ROLL) + back * Math.cos(HIDDEN_ROLL);
     const cornerAcross = (width / 2) * Math.cos(HIDDEN_ROLL) - back * Math.sin(HIDDEN_ROLL);
-    l.hidden = { x: window.innerWidth - 64 - cornerAcross, y: 50 - cornerUp - l.pageBelow };
+    l.hidden = { x: window.innerWidth - 64 - cornerAcross, y: 88 - cornerUp - l.pageBelow }; // ("Different Brilliant Colors" peeks out)
     return l;
   }
 
@@ -641,6 +641,12 @@
     const boxGroup = posed(new THREE.Group());
     const card = (map, color, side) => new THREE.MeshStandardMaterial({ map, color, roughness: 0.9, side });
     const inside = card(lidInside, 0xffffff, THREE.DoubleSide);
+    // Under the lid the crayon marks run the other way along its length.
+    const lidMarks = lidInside.clone();
+    lidMarks.repeat.x = -1;
+    lidMarks.offset.x = 1;
+    lidMarks.needsUpdate = true;
+    const flippedInside = card(lidMarks, 0xffffff, THREE.DoubleSide);
     const yellow = card(null, 0xf2ae14, THREE.FrontSide);
     const brown = card(null, 0x8d7558, THREE.DoubleSide);
     const panel = (material, parent = boxGroup) => {
@@ -668,7 +674,7 @@
       lidBack: panel(card(lidBack, 0xffffff, THREE.FrontSide), lidHinge),
       lidBackInside: panel(inside, lidHinge),
       lidTop: panel(yellow, lidHinge),
-      lidTopInside: panel(inside, lidHinge),
+      lidTopInside: panel(flippedInside, lidHinge),
       lidLip: panel(card(lidFront, 0xffffff, THREE.FrontSide), lidHinge),
       lidLipInside: panel(inside, lidHinge),
       lidEars: [panel(yellow, lidHinge), panel(yellow, lidHinge)],
@@ -934,7 +940,7 @@
     // Hidden: only its top left corner pokes up at the bottom left of the page.
     const hidden = {
       x: 58 + (S.width / 2) * Math.cos(hiddenRoll) + S.height * Math.sin(hiddenRoll),
-      y: 48 + (S.width / 2) * Math.sin(hiddenRoll) - S.height * Math.cos(hiddenRoll) - l.pageBelow,
+      y: 82 + (S.width / 2) * Math.sin(hiddenRoll) - S.height * Math.cos(hiddenRoll) - l.pageBelow,
     };
     // Out: at the bottom left of the screen, above the crayon box if that is
     // out too (on phones; on wide screens the crayons are off to the right).
@@ -959,7 +965,7 @@
     const sides = ease(0.5, 0.7);
     f.left.rotation.z = flat * sides;
     f.right.rotation.z = -flat * sides;
-    f.front.rotation.x = flat * ease(0.64, 0.82);
+    f.front.rotation.x = 2.0 * ease(0.64, 0.82); // only part way, so Mr. Clean's face shows
     // Shut, flaps are stacked a hair above the box so they don't flicker into
     // each other; as each opens it drops onto the box's edge so no gap shows.
     for (const hinge of Object.values(f)) {

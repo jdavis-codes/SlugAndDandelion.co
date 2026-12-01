@@ -576,8 +576,8 @@ footer a:hover { color: var(--ink-soft); }
 
 #crayon-box {
   display: block;
-  width: 150px;
-  height: 64px;
+  width: 170px;
+  height: 100px;
   padding: 0;
   border: 0;
   background: none;
@@ -592,8 +592,8 @@ footer a:hover { color: var(--ink-soft); }
 
 #eraser-box {
   display: block;
-  width: 130px;
-  height: 60px;
+  width: 150px;
+  height: 96px;
   padding: 0;
   border: 0;
   background: none;
