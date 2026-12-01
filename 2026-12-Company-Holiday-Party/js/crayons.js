@@ -488,14 +488,22 @@
     }, 300);
   });
 
+  // The window's height with the browser's toolbars showing (CSS 100svh).
+  const svh = Object.assign(document.createElement("div"), { ariaHidden: "true" });
+  svh.style.cssText = "position:fixed;left:0;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none";
+  document.body.append(svh);
+  const smallHeight = () => svh.offsetHeight || window.innerHeight;
+
   // Room beside the page for the boxes to sit in the bottom corners: wide
   // screens, and phones turned sideways.
   const sideBySide = () => window.innerWidth >= 760 || window.innerWidth > window.innerHeight * 1.25;
 
   // The box's size for this screen, and where things sit inside it.
   function layout() {
-    // Never so big that it fills a short (sideways phone) screen.
-    const width = Math.min(window.innerWidth - 28, 580, window.innerHeight * 1.05);
+    // Never so big that it fills a short (sideways phone) screen. Measured
+    // against the window with the browser's toolbars showing, so the box
+    // doesn't grow and shrink as Safari's toolbars come and go.
+    const width = Math.min(window.innerWidth - 28, 580, smallHeight() * 1.05);
     // Sixteen crayons a row in three compartments (5, 6, 5) with dividers between.
     const gap = (width - 12) / (PER_ROW + 1);
     const radius = gap * 0.45;
