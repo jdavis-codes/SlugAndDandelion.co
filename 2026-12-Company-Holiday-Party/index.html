@@ -60,14 +60,19 @@
                 <p id="rsvp-status" role="status" aria-live="polite"></p>
             </div>
 
-            <table>
-                <caption>Attendance Record <span id="headcount"></span></caption>
-                <thead>
-                    <tr><th class="num">#</th><th>Employee</th><th>Position / Dept.</th></tr>
-                </thead>
-                <tbody id="guest-list"></tbody>
-            </table>
         </form>
+
+        <!-- Time card rack: one pocket per RSVP (filled in by js/rsvp.js) -->
+        <section class="attendance" aria-labelledby="attendance-title">
+            <h2 id="attendance-title">Attendance Record <span id="headcount"></span></h2>
+            <div class="rack">
+                <div class="rack-inner">
+                    <div class="rack-top"></div>
+                    <ol id="guest-list"></ol>
+                    <div class="rack-base"></div>
+                </div>
+            </div>
+        </section>
     </main>
     <script src="js/rsvp.js?v=__ASSET_VERSION__"></script>
 </body>

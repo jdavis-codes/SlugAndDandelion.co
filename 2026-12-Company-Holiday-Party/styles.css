@@ -200,27 +200,84 @@ button:disabled { opacity: 0.6; cursor: wait; }
 #rsvp-status { min-height: 1.3em; margin: 12px 0 0; text-align: center; }
 #rsvp-status.error { color: var(--error); }
 
-/* ── Attendance table ───────────────────────────────────────────────────── */
+/* ── Time card rack ─────────────────────────────────────────────────────── */
+/* Cut from a product photo: a top cap, one pocket repeated per RSVP, and the
+   base. The slices were straightened so pockets stack cleanly; the skew below
+   puts the photo's perspective back. Sizes are in --u, one source pixel. */
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: 0.9rem;
-}
+.attendance { margin-top: 44px; }
 
-caption { padding: 0 18px 10px; text-align: left; }
-
-th, td {
-  height: 46px;
-  padding: 6px 8px 2px;
-  border: 2px solid var(--ink);
+.attendance h2 {
+  margin: 0 0 18px;
+  color: var(--sleeve);
+  font-size: 1.15rem;
   font-weight: normal;
   text-align: center;
-  overflow-wrap: anywhere;
 }
 
-td { text-align: left; }
-th:first-child, td:first-child { border-left: 0; }
-th:last-child, td:last-child { border-right: 0; }
-.num { width: 38px; padding-left: 4px; padding-right: 4px; text-align: center; }
+.rack {
+  width: min(100%, 340px);
+  margin: 0 auto;
+  container-type: inline-size;
+}
+
+.rack-inner {
+  --u: calc(100cqw / 276);
+  transform: skewY(8.8deg);
+  transform-origin: top left;
+  margin-bottom: calc(46 * var(--u));
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.4));
+}
+
+.rack-top, .rack-base, .slot, .slot::after { background: center / 100% 100% no-repeat; }
+.rack-top { height: calc(60 * var(--u)); background-image: url("assets/rack-top.png"); }
+.rack-base { height: calc(279 * var(--u)); background-image: url("assets/rack-base.png"); }
+
+#guest-list { list-style: none; margin: 0; padding: 0; }
+
+.slot {
+  position: relative;
+  height: calc(45 * var(--u));
+  background-image: url("assets/rack-slot.png");
+}
+
+/* The pocket's front face, drawn again over the card so the card sits inside. */
+.slot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("assets/rack-slot.png");
+  clip-path: polygon(0 1%, 30% 1%, 30.8% 46%, 80.5% 46%, 81.2% 8%, 100% 8%, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+
+.slot-number {
+  position: absolute;
+  z-index: 1;
+  left: calc(24 * var(--u));
+  top: calc(13 * var(--u));
+  width: calc(52 * var(--u));
+  color: #d9d6cf;
+  font-size: calc(13 * var(--u));
+  line-height: calc(20 * var(--u));
+  text-align: center;
+}
+
+.timecard {
+  position: absolute;
+  left: calc((17 + var(--nudge, 0)) * var(--u));
+  top: calc(-13 * var(--u));
+  width: calc(218 * var(--u));
+  height: calc(56 * var(--u));
+  padding: calc(4 * var(--u)) calc(6 * var(--u)) 0 calc(72 * var(--u));
+  background: var(--card);
+  border-top: calc(3 * var(--u)) solid #b9382f;
+  box-shadow: 0 0 calc(3 * var(--u)) rgba(0, 0, 0, 0.5);
+  transform: rotate(var(--tilt, 0deg));
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.timecard span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.timecard-name { font-size: calc(12.5 * var(--u)); line-height: calc(15 * var(--u)); }
+.timecard-role { font-size: calc(8.5 * var(--u)); line-height: calc(10 * var(--u)); color: var(--ink-soft); }

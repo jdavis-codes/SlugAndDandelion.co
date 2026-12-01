@@ -1,5 +1,5 @@
 (function () {
-  const MIN_ROWS = 7; // the paper card has seven lines
+  const MIN_SLOTS = 8; // the rack never looks shorter than this
 
   const form = document.getElementById("rsvp-form");
   const statusEl = document.getElementById("rsvp-status");
@@ -18,25 +18,47 @@
     statusEl.classList.toggle("error", Boolean(isError));
   }
 
-  function row(number, employee, role) {
-    const tr = document.createElement("tr");
-    for (const [text, cls] of [[number, "num"], [employee, ""], [role, ""]]) {
-      const td = document.createElement("td");
-      td.textContent = text;
-      if (cls) td.className = cls;
-      tr.append(td);
+  // One rack pocket. With an RSVP it holds a time card; without, it stays empty.
+  function slot(number, rsvp) {
+    const li = document.createElement("li");
+    li.className = "slot";
+
+    const tab = document.createElement("span");
+    tab.className = "slot-number";
+    tab.textContent = String(number).padStart(2, "0");
+    tab.setAttribute("aria-hidden", "true");
+    li.append(tab);
+
+    if (rsvp) {
+      const card = document.createElement("div");
+      card.className = "timecard";
+      // Each card sits a little crooked, the same way every visit.
+      card.style.setProperty("--tilt", `${((number * 37) % 9 - 4) * 0.3}deg`);
+      card.style.setProperty("--nudge", `${((number * 53) % 7) - 3}`);
+
+      const name = document.createElement("span");
+      name.className = "timecard-name";
+      name.textContent = rsvp.guests ? `${rsvp.name} +${rsvp.guests}` : rsvp.name;
+      card.append(name);
+
+      const role = [rsvp.position, rsvp.dept].filter(Boolean).join(", ");
+      if (role) {
+        const roleEl = document.createElement("span");
+        roleEl.className = "timecard-role";
+        roleEl.textContent = role;
+        card.append(roleEl);
+      }
+      li.append(card);
+    } else {
+      li.classList.add("empty");
     }
-    return tr;
+    return li;
   }
 
   function renderList(rsvps, headcount) {
     listEl.replaceChildren();
-    rsvps.forEach((r, i) => {
-      const employee = r.guests ? `${r.name} +${r.guests}` : r.name;
-      const role = [r.position, r.dept].filter(Boolean).join(", ");
-      listEl.append(row(i + 1, employee, role));
-    });
-    for (let i = rsvps.length; i < MIN_ROWS; i++) listEl.append(row(i + 1, "", ""));
+    rsvps.forEach((r, i) => listEl.append(slot(i + 1, r)));
+    for (let i = rsvps.length; i < MIN_SLOTS; i++) listEl.append(slot(i + 1, null));
     headcountEl.textContent = headcount ? `(${headcount})` : "";
   }
 
