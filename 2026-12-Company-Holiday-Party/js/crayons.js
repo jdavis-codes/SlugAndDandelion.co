@@ -488,9 +488,14 @@
     }, 300);
   });
 
+  // Room beside the page for the boxes to sit in the bottom corners: wide
+  // screens, and phones turned sideways.
+  const sideBySide = () => window.innerWidth >= 760 || window.innerWidth > window.innerHeight * 1.25;
+
   // The box's size for this screen, and where things sit inside it.
   function layout() {
-    const width = Math.min(window.innerWidth - 28, 460);
+    // Never so big that it fills a short (sideways phone) screen.
+    const width = Math.min(window.innerWidth - 28, 460, window.innerHeight * 0.75);
     // Sixteen crayons a row in three compartments (5, 6, 5) with dividers between.
     const gap = (width - 12) / (PER_ROW + 1);
     const radius = gap * 0.45;
@@ -498,9 +503,9 @@
     const back = width / 1.74; // how tall the box is with its lid shut
     const depth = gap * 3;
     const step = gap * 0.6; // the back tier stands this much higher
-    // On wide screens the crayons come out at the right, clear of the page;
-    // on phones, in the middle of the bottom edge.
-    const wide = window.innerWidth >= 760;
+    // With room beside the page the crayons come out in the bottom right
+    // corner; on upright phones, in the middle of the bottom edge.
+    const wide = sideBySide();
     const centre = wide ? window.innerWidth - width / 2 - 40 : window.innerWidth / 2;
     const l = { width, height, back, depth, gap, radius, step, centre, rest: -height * 0.34 };
     l.pageBelow = isParked() ? 0 : pageHeight() - scroller.scrollTop - window.innerHeight;
@@ -883,7 +888,7 @@
     };
     // Out: at the bottom left of the screen, above the crayon box if that is
     // out too (on phones; on wide screens the crayons are off to the right).
-    const floor = open && window.innerWidth < 760 ? ui.offsetHeight || 0 : 0;
+    const floor = open && !sideBySide() ? ui.offsetHeight || 0 : 0;
     sponge.lift += (floor - sponge.lift) * (1 - Math.exp(-6 * dt));
     const rest = { x: 14 + S.width / 2 + S.depth / 2, y: sponge.lift - S.height * 0.3 }; // room for the left flap
     sponge.x = hidden.x + (rest.x - hidden.x) * rise;
