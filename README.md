@@ -165,9 +165,10 @@ Local dev with the API:
 bash build.sh && npx wrangler pages dev dist --d1 DB
 ```
 
-### Paper textures (2026-12)
+### Paper and wall textures (2026-12)
 
-The paper surfaces are photographs from Unsplash (free under the Unsplash License), cropped and made to repeat:
+The paper surfaces and the wall are photographs from Unsplash (free under the Unsplash License), cropped and made to repeat:
 
 - `paper-card.webp` — white textured paper by Olga Thelavart (`unsplash.com/photos/vS3idIiYxX0`)
-- `paper-sleeve.webp` and `paper-dark.webp` — kraft paper by Resource Boy (`unsplash.com/photos/zJBxYP-hIS8`); the dark one is the same sheet graded down to charcoal
+- `paper-sleeve.webp` — kraft paper by Resource Boy (`unsplash.com/photos/zJBxYP-hIS8`)
+- `wall.webp` — white painted wall by Augustine Wong (`unsplash.com/photos/kTg4NXEmfs8`), recoloured to a muted sage
