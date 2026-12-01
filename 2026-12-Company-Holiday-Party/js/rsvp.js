@@ -583,9 +583,10 @@
   const clockEl = document.querySelector(".clock");
   const clockParts = [...document.querySelectorAll(".clock-body, .clock-front")];
   // The clock photo (450 x 350): the card slot is in its lower front, along
-  // the top edge of the drawer front, which runs from (140, 246) rising 0.065
-  // per pixel to the right; a card stands in it from x 145, 190 wide.
-  const PUNCH = { width: 450, slotX: 140, slotY: 246, rise: 0.065, cardX: 145, cardW: 190 };
+  // the top edge of the drawer front, which runs from (140, 254.6) rising
+  // 0.1345 per pixel to the right (measured along the slot in the photo); a
+  // card stands in it from x 145, 190 wide.
+  const PUNCH = { width: 450, slotX: 140, slotY: 254.6, rise: 0.1345, cardX: 145, cardW: 190 };
 
   const css = (m) => `matrix(${m.a}, ${m.b}, ${m.c}, ${m.d}, ${m.e}, ${m.f})`;
   const lerp = (p, q, t) => new DOMMatrix(["a", "b", "c", "d", "e", "f"].map((k) => p[k] + (q[k] - p[k]) * t));
