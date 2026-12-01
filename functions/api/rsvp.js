@@ -8,6 +8,7 @@
 // Needs a D1 database bound to the Pages project as `DB`.
 
 import { PARTY } from "../_party.js";
+import { logEvent } from "../_history.js";
 
 // Optional text fields: column name → max length. Add one here and it is
 // accepted by POST and added to the table automatically on the next request.
@@ -173,6 +174,7 @@ export async function onRequestPatch({ env, request }) {
     const doodle = cleanDoodle(body.doodle);
     if (doodle === null) return json({ error: "That scribble is too much." }, 400);
     await d1.prepare("update rsvps set doodle = ? where id = ?").bind(doodle, id).run();
+    await logEvent(d1, PARTY, "card", { card: id, doodle: JSON.parse(doodle) });
   }
 
   if (body.slot !== undefined) {

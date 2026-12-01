@@ -488,7 +488,19 @@
     const left = event.clientX - drag.grabX;
     const top = event.clientY - drag.grabY;
     const li = pocketNearest(left + w / 2 + frame.lean * frame.scale * h, top + frame.slope * (w / 2) + frame.scale * h);
-    const free = li && (!li.querySelector(".timecard") || li.contains(drag.card)) ? li : null;
+    let free = li && (!li.querySelector(".timecard") || li.contains(drag.card)) ? li : null;
+    if (free) {
+      // Only once the card is high enough that the pocket's number tab is
+      // fully in view below it: the card's bottom left corner above the tab.
+      const box = rackEl.getBoundingClientRect();
+      const u = rackEl.clientWidth / PHOTO_WIDTH;
+      const corner = intoSlot(
+        free.frame,
+        (left + frame.lean * frame.scale * h - box.left) / u - free.frame.x,
+        (top + frame.scale * h - box.top) / u - free.frame.y
+      );
+      if (corner.y > 11) free = null; // the tab starts 13 down the pocket
+    }
     if (free !== drag.over) {
       if (drag.over) drag.over.classList.remove("target");
       if (free) free.classList.add("target");
