@@ -2,8 +2,8 @@
 // A box peeks out at the bottom of the page. Open it and a box of crayons
 // sits at the bottom of the screen, two tiers of them; pick one and
 // scribble on the wall or on your own time card. Both are saved, so everyone
-// sees them. Beside the box is a magic eraser that rubs out anybody's
-// scribbles. Box and crayons are three.js models wrapped in photos of the
+// sees them. In the opposite corner hides a box of magic erasers; the pad
+// rubs out anybody's scribbles, wherever it passes. Box and crayons are three.js models wrapped in photos of the
 // real things.
 (function () {
   // Thirty-two crayons from the 96 box, in the order they sit in
@@ -20,6 +20,8 @@
   const asset = (path) => new URL(`assets/${path}${VERSION ? `?v=${VERSION}` : ""}`, document.baseURI).href;
 
   const box = document.getElementById("crayon-box");
+  const eraserBox = document.getElementById("eraser-box");
+  const eraserUi = document.getElementById("eraser-ui");
   const ui = document.getElementById("crayon-ui");
   const wall = document.getElementById("wall-scribbles");
   const ctx = wall.getContext("2d");
@@ -160,30 +162,66 @@
     event.preventDefault();
   });
 
-  // The magic eraser: any stroke it touches comes off, whoever drew it.
+  // The magic eraser is a brush: whatever part of a scribble the pad passes
+  // over comes off, whoever drew it, and the rest of the stroke stays.
+  const RUB = 34; // the pad's reach, in pixels
+
+  // What is left of a stroke's points once everything within `reach` of
+  // (x, y) is gone: a list of point runs, or null if nothing was touched.
+  function cut(p, x, y, reach) {
+    const runs = [];
+    let run = [];
+    let touched = false;
+    for (let i = 0; i < p.length; i += 2) {
+      if (Math.hypot(p[i] - x, p[i + 1] - y) < reach) {
+        touched = true;
+        if (run.length >= 4) runs.push(run);
+        run = [];
+      } else {
+        run.push(p[i], p[i + 1]);
+      }
+    }
+    if (!touched) return null;
+    if (run.length >= 4) runs.push(run);
+    return runs;
+  }
+
   function rub(event) {
     const [x, y] = wallPoint(event);
-    const near = (p, px, py, reach) => {
-      for (let i = 0; i < p.length; i += 2) if (Math.hypot(p[i] - px, p[i + 1] - py) < reach) return true;
-      return false;
-    };
-    const kept = wallStrokes.filter((s) => s.b < y - 20 || s.t > y + 20 || !near(s.p, x, y, 16));
-    if (kept.length !== wallStrokes.length) {
-      for (const s of wallStrokes) {
-        if (!kept.includes(s) && s.id) {
-          stroke.ids.push(s.id);
-          erased.add(s.id);
-        }
+    let changed = false;
+    const next = [];
+    for (const s of wallStrokes) {
+      const runs = s.b < y - RUB || s.t > y + RUB ? null : cut(s.p, x, y, RUB);
+      if (!runs) {
+        next.push(s);
+        continue;
       }
-      wallStrokes = kept;
+      changed = true;
+      if (s.id) {
+        stroke.ids.push(s.id);
+        erased.add(s.id);
+      }
+      // The pieces are new strokes that the server hasn't seen yet.
+      for (const p of runs) next.push(extent({ c: s.c, p, piece: true }));
+    }
+    if (changed) {
+      wallStrokes = next;
       queueWall();
     }
+
     const card = event.target.closest && event.target.closest(".timecard");
     const at = card && window.SDRack.point(card, event.clientX, event.clientY);
     if (at) {
       const strokes = card.rsvp.strokes;
-      const left = strokes.filter((s) => !near(s.p, at.x, at.y, 9));
-      if (left.length !== strokes.length) {
+      const reach = RUB / (card.offsetWidth / 206); // the same reach in card units
+      let touched = false;
+      const left = strokes.flatMap((s) => {
+        const runs = cut(s.p, at.x, at.y, reach);
+        if (!runs) return [s];
+        touched = true;
+        return runs.map((p) => ({ c: s.c, p }));
+      });
+      if (touched) {
         strokes.splice(0, strokes.length, ...left);
         window.SDRack.paint(card);
         stroke.cards.add(card);
@@ -223,7 +261,15 @@
     const send = (method, body) =>
       fetch("/api/scribbles", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     if (done.erase) {
-      for (let i = 0; i < done.ids.length; i += 200) send("DELETE", { ids: done.ids.slice(i, i + 200) }).catch(() => {});
+      // Swap the strokes that were rubbed for the pieces left of them.
+      const pieces = wallStrokes.filter((s) => s.piece).slice(0, 600);
+      for (const s of pieces) delete s.piece;
+      if (done.ids.length || pieces.length) {
+        send("PUT", { remove: done.ids.slice(0, 300), add: pieces.map((s) => ({ c: s.c, p: s.p })) })
+          .then((resp) => (resp.ok ? resp.json() : Promise.reject()))
+          .then((data) => pieces.forEach((s, i) => (s.id = data.ids[i])))
+          .catch(loadWall);
+      }
       for (const card of done.cards) window.SDRack.erase(card);
     } else if (done.card) {
       const card = done.card;
@@ -286,14 +332,41 @@
     document.body.classList.toggle("crayon-open", open);
     if (!open) {
       ui.hidden = true;
-      pick(-1);
+      if (held !== ERASER) pick(-1);
+    }
+    wake();
+  }
+
+  // The box of magic erasers hides in the other corner and works the same
+  // way: click the corner, it comes up, and a pad slides out of the top.
+  const SPONGE = { width: 150, height: 135, depth: 44, pad: [72, 132, 30], tip: 0.5, yaw: -0.35, roll: -0.35 };
+  let spongeOpen = false;
+  let spongeProgress = 0;
+  const sponge = { x: 0, y: 0, lift: 0, pad: null }; // where the box is; pad: its pose when in hand
+
+  function setSpongeOpen(next) {
+    spongeOpen = next;
+    document.body.classList.toggle("eraser-open", spongeOpen);
+    if (!spongeOpen) {
+      eraserUi.hidden = true;
+      if (held === ERASER) pick(-1);
     }
     wake();
   }
 
   box.addEventListener("click", () => three && setOpen(!open));
+  eraserBox.addEventListener("click", () => three && setSpongeOpen(!spongeOpen));
+  // Click the pad sticking out of the box to take it or put it back; click
+  // the box itself to put the whole thing away.
+  eraserUi.addEventListener("click", (event) => {
+    const fromTop = event.clientY - eraserUi.getBoundingClientRect().top;
+    if (fromTop < 86) pick(held === ERASER ? -1 : ERASER);
+    else setSpongeOpen(false);
+  });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && open) setOpen(false);
+    if (event.key !== "Escape") return;
+    if (open) setOpen(false);
+    if (spongeOpen) setSpongeOpen(false);
   });
   // While hidden the box is stuck to the bottom of the page, so it scrolls.
   window.addEventListener("scroll", wake, { passive: true });
@@ -321,12 +394,12 @@
     const depth = gap * 3;
     const step = gap * 0.6; // the back tier stands this much higher
     const l = { width, height, back, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.34 };
+    l.pageBelow = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
     // Hidden: sunk below the bottom of the page at the right, rolled so that
     // its top right corner is the only thing poking up.
-    const pageBelow = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
     const cornerUp = (width / 2) * Math.sin(HIDDEN_ROLL) + back * Math.cos(HIDDEN_ROLL);
     const cornerAcross = (width / 2) * Math.cos(HIDDEN_ROLL) - back * Math.sin(HIDDEN_ROLL);
-    l.hidden = { x: window.innerWidth - 64 - cornerAcross, y: 50 - cornerUp - pageBelow };
+    l.hidden = { x: window.innerWidth - 64 - cornerAcross, y: 50 - cornerUp - l.pageBelow };
     return l;
   }
 
@@ -357,16 +430,11 @@
     );
   }
 
-  // The magic eraser rests on the box's front rim, at the left.
-  const eraserRest = (l) => project(-l.width / 2 + l.gap * 2.2, l.height + l.gap * 0.5, l.depth / 2 + l.gap * 0.6, l);
-
-  // What a point on screen is over: a crayon, ERASER, -1 for nothing or -2 for the box.
+  // What a point on screen is over: a crayon, -1 for nothing or -2 for the box.
   function crayonAt(clientX, clientY) {
     if (view.opening) return -1;
     const l = layout();
     const y = window.innerHeight - clientY;
-    const sponge = eraserRest(l);
-    if (Math.hypot(clientX - sponge.x, y - sponge.y) < l.gap * 1.5) return ERASER;
     let best = -1;
     let nearest = l.gap * 0.9;
     for (let i = 0; i < COLORS.length; i++) {
@@ -419,21 +487,22 @@
       texture.colorSpace = THREE.SRGBColorSpace;
       return texture;
     };
-    const [labels, front, back, lidFront, lidBack, lidInside, white] = await Promise.all([
+    const [labels, front, back, lidFront, lidBack, lidInside, eraserFront] = await Promise.all([
       photo("crayons.webp"),
       photo("crayon-box-front.webp"),
       photo("crayon-box-back.webp"),
       photo("crayon-box-lid.webp"),
       photo("crayon-box-lid-back.webp"),
       photo("crayon-box-lid-inside.webp"),
-      photo("paper-card.webp"),
+      photo("eraser-box.webp"),
     ]);
 
     // The box: unit panels, sized every frame by frame() so it fits the screen.
-    // Printed card outside, white paper inside, brown card dividers.
+    // Printed or yellow card outside; inside, white card with years of crayon
+    // marks on it; brown card dividers.
     const boxGroup = posed(new THREE.Group());
     const card = (map, color, side) => new THREE.MeshStandardMaterial({ map, color, roughness: 0.9, side });
-    const inside = card(white, 0xfffdf6, THREE.DoubleSide);
+    const inside = card(lidInside, 0xffffff, THREE.DoubleSide);
     const yellow = card(null, 0xf2ae14, THREE.FrontSide);
     const brown = card(null, 0x8d7558, THREE.DoubleSide);
     const panel = (material, parent = boxGroup) => {
@@ -456,25 +525,29 @@
       tierDivider: panel(brown),
       dividers: [panel(brown), panel(brown)],
       // The lid is a cap hinged on the top edge of the back panel: a back
-      // wall, a top, a front lip and two ears. Printed outside; inside it is
-      // white paper, with years of crayon marks under the top.
+      // wall, a top, a front lip and two ears.
       lidHinge,
       lidBack: panel(card(lidBack, 0xffffff, THREE.FrontSide), lidHinge),
       lidBackInside: panel(inside, lidHinge),
       lidTop: panel(yellow, lidHinge),
-      lidTopInside: panel(card(lidInside, 0xffffff, THREE.DoubleSide), lidHinge),
+      lidTopInside: panel(inside, lidHinge),
       lidLip: panel(card(lidFront, 0xffffff, THREE.FrontSide), lidHinge),
       lidLipInside: panel(inside, lidHinge),
-      lidEars: [panel(inside, lidHinge), panel(inside, lidHinge)],
+      lidEars: [panel(yellow, lidHinge), panel(yellow, lidHinge)],
+      lidEarsInside: [panel(inside, lidHinge), panel(inside, lidHinge)],
     };
     scene.add(boxGroup);
 
-    // The magic eraser: a plain white sponge block.
-    const eraser = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 })
+    // The magic erasers: a printed box and one plain white sponge pad.
+    const blue = card(null, 0x1b5fb4, THREE.FrontSide);
+    const eraserCarton = posed(
+      new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), [blue, blue, blue, blue, card(eraserFront, 0xffffff, THREE.FrontSide), blue])
     );
-    scene.add(posed(eraser));
+    const eraser = posed(
+      new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }))
+    );
+    scene.add(eraserCarton, eraser);
+    boxParts.eraserCarton = eraserCarton;
     boxParts.eraser = eraser;
 
     const paper = new THREE.MeshStandardMaterial({ map: labels, roughness: 0.85 });
@@ -580,16 +653,64 @@
     b.lidTopInside.rotation.x = Math.PI / 2;
     place(b.lidLip, 0, lip / 2, d, 0, w, lip);
     place(b.lidLipInside, 0, lip / 2, d - 0.6, 0, w, lip);
-    b.lidEars.forEach((ear, n) => place(ear, (n ? 1 : -1) * (w / 2), lip / 2, d / 2, Math.PI / 2, d, lip));
+    b.lidEars.forEach((ear, n) => place(ear, (n ? 1 : -1) * (w / 2), lip / 2, d / 2, (n ? 1 : -1) * (Math.PI / 2), d, lip));
+    b.lidEarsInside.forEach((ear, n) => place(ear, (n ? 1 : -1) * (w / 2 - 0.6), lip / 2, d / 2, Math.PI / 2, d, lip));
     ui.style.height = `${Math.round(slotOf(PER_ROW, l, 0).y + (d + lip) * 0.75 + 20)}px`;
 
-    // The eraser: on the rim, or flat under the pointer when it is in hand.
-    const sponge = held === ERASER && inHand(ERASER) ? { x: pointer.x, y: height - pointer.y, z: 1500 } : eraserRest(l);
-    b.eraser.position.set(sponge.x, sponge.y + (held === ERASER || hover === ERASER ? 6 : 0), sponge.z);
-    b.eraser.rotation.set(view.tip, view.yaw, 0);
-    b.eraser.rotation.z = view.roll;
-    b.eraser.visible = !view.opening; // it would poke through the closed lid
-    b.eraser.scale.set(l.gap * 2.6, l.gap * 0.7, l.gap * 1.3);
+    // The box of erasers: up from the other corner, then the pad slides out.
+    spongeProgress = Math.min(1, Math.max(0, spongeProgress + ((spongeOpen ? 1 : -1) * dt * 1000) / 1600));
+    const ease = (from, to) => {
+      const k = Math.min(1, Math.max(0, (spongeProgress - from) / (to - from)));
+      return k * k * (3 - 2 * k);
+    };
+    const S = SPONGE;
+    const rise = ease(0, 0.6);
+    const hiddenRoll = S.roll;
+    // Hidden: only its top left corner pokes up at the bottom left of the page.
+    const hidden = {
+      x: 58 + (S.width / 2) * Math.cos(hiddenRoll) + S.height * Math.sin(hiddenRoll),
+      y: 48 + (S.width / 2) * Math.sin(hiddenRoll) - S.height * Math.cos(hiddenRoll) - l.pageBelow,
+    };
+    // Out: at the bottom left of the screen, above the crayon box if that is out too.
+    const floor = open ? ui.offsetHeight || 0 : 0;
+    sponge.lift += (floor - sponge.lift) * (1 - Math.exp(-6 * dt));
+    const rest = { x: 14 + S.width / 2, y: sponge.lift - S.height * 0.3 };
+    sponge.x = hidden.x + (rest.x - hidden.x) * rise;
+    sponge.y = hidden.y + (rest.y - hidden.y) * rise;
+    const roll = hiddenRoll * (1 - rise);
+    const tip = S.tip * rise;
+    const yaw = S.yaw * rise;
+    b.eraserCarton.position.set(sponge.x, sponge.y + S.height / 2 * Math.cos(tip), 1100);
+    b.eraserCarton.position.x -= (S.height / 2) * Math.cos(tip) * Math.sin(roll);
+    b.eraserCarton.rotation.set(tip, yaw, roll);
+    b.eraserCarton.scale.set(S.width, S.height, S.depth);
+    if (spongeOpen && spongeProgress === 1) {
+      eraserUi.hidden = false;
+      eraserUi.style.bottom = `${Math.max(0, Math.round(sponge.lift))}px`;
+    }
+
+    // The pad: standing in the box with its top showing, or flat under the
+    // pointer when it is in hand, twisting back and forth as it scrubs.
+    const out = S.height * (0.52 + 0.42 * ease(0.55, 1)); // how far up the box its middle is
+    const inBox = {
+      x: sponge.x - out * Math.cos(tip) * Math.sin(roll),
+      y: sponge.y + out * Math.cos(tip) * Math.cos(roll),
+      z: 1090,
+      tip,
+      yaw,
+      roll,
+    };
+    const scrub = stroke && stroke.erase ? Math.sin(now / 55) * 0.45 : 0;
+    const want = held === ERASER && inHand(ERASER)
+      ? { x: pointer.x, y: height - pointer.y, z: 1900, tip: 0.3, yaw: 0, roll: 0.25 + scrub }
+      : inBox;
+    const pad = (sponge.pad ??= { ...want });
+    const follow = held === ERASER ? 1 - Math.exp(-22 * dt) : 1;
+    for (const key of Object.keys(want)) pad[key] += (want[key] - pad[key]) * (key === "z" ? 1 : follow);
+    if (stroke && stroke.erase) Object.assign(pad, { x: want.x, y: want.y }); // exactly where it rubs
+    b.eraser.position.set(pad.x, pad.y, pad.z);
+    b.eraser.rotation.set(pad.tip, pad.yaw, pad.roll);
+    b.eraser.scale.set(...S.pad);
 
     three.crayons.forEach((crayon, i) => {
       // Where this crayon wants its tip, and how it wants to lean.
@@ -639,7 +760,7 @@
 
     three.renderer.render(three.scene, three.camera);
     // Keep going while it is out or on its way; hidden, one frame per scroll will do.
-    if (open || progress > 0) requestAnimationFrame(frame);
+    if (open || progress > 0 || spongeOpen || spongeProgress > 0) requestAnimationFrame(frame);
     else running = false;
   }
 })();

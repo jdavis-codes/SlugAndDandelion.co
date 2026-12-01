@@ -7,7 +7,7 @@
 //                               slot moves it; doodle is its crayon scribble.
 //                               Anyone may rub scribbles off any card with the
 //                               magic eraser: { id, erase } where erase is the
-//                               card's doodle with some strokes removed.
+//                               card's doodle with parts rubbed away.
 // Needs a D1 database bound to the Pages project as `DB`.
 
 import { PARTY } from "../_party.js";
@@ -172,10 +172,11 @@ export async function onRequestPatch({ env, request }) {
     if (!card) return json({ error: "No such card." }, 404);
     const left = cleanDoodle(body.erase);
     if (left === null) return json({ error: "That isn't erasing." }, 400);
-    const before = new Set(JSON.parse(card.doodle || "[]").map((stroke) => JSON.stringify(stroke)));
-    if (!JSON.parse(left).every((stroke) => before.has(JSON.stringify(stroke)))) {
-      return json({ error: "That isn't erasing." }, 400);
-    }
+    // Every stroke left must be a piece of one that was there: same colour,
+    // and its points an unbroken run of that stroke's points.
+    const before = JSON.parse(card.doodle || "[]").map((stroke) => ({ c: stroke.c, run: `,${stroke.p.join(",")},` }));
+    const isPiece = (stroke) => before.some((old) => old.c === stroke.c && old.run.includes(`,${stroke.p.join(",")},`));
+    if (!JSON.parse(left).every(isPiece)) return json({ error: "That isn't erasing." }, 400);
     await d1.prepare("update rsvps set doodle = ? where id = ?").bind(left, id).run();
     return json({ ok: true });
   }

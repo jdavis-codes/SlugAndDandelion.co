@@ -484,8 +484,39 @@ footer a:hover { color: var(--ink-soft); }
   background: none;
 }
 
-#crayon-box:hover { background: none; }
-body.crayon-open .crayon-nook { display: none; }
+.eraser-nook {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  bottom: 0;
+}
+
+#eraser-box {
+  display: block;
+  width: 130px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+#crayon-box:hover, #eraser-box:hover { background: none; }
+body.crayon-open .crayon-nook, body.eraser-open .eraser-nook { display: none; }
+
+/* Click area over the eraser box once it is out (js/crayons.js moves it up
+   when the crayon box is out too). */
+#eraser-ui {
+  position: fixed;
+  z-index: 42;
+  left: 0;
+  bottom: 0;
+  width: 178px;
+  height: 196px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+#eraser-ui[hidden] { display: none; }
 
 #crayon-ui {
   position: fixed;
