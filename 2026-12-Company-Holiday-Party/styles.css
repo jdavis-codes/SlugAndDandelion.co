@@ -640,7 +640,13 @@ body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
   position: absolute;
   z-index: 1;
   top: 150px;
+  left: calc(50% - 485px);
   width: 230px;
+  transform-origin: 50% 0; /* hangs from a nail at its top centre */
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   margin: 0;
   padding: 26px 24px 26px;
   background: #5a2a1c url("assets/plaque-wood.webp?v=__ASSET_VERSION__") center / 100% 100% no-repeat;
@@ -653,8 +659,9 @@ body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
   .plaque { display: block; }
 }
 
-.plaque-left { left: calc(50% - 195px - 290px); rotate: -1.2deg; }
-.plaque-right { left: calc(50% + 195px + 60px); top: 260px; rotate: 0.8deg; }
+.plaque[data-name="toast"] { top: 560px; }
+.plaque.held { cursor: grabbing; z-index: 3; }
+.plaque img { pointer-events: none; -webkit-user-drag: none; }
 
 /* The frame: brushed brass, lit from the top left, with the photo set in. */
 .plaque-photo {
