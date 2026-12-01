@@ -624,9 +624,6 @@
       leftInside: panel(inside),
       right: panel(yellow),
       rightInside: panel(inside),
-      // Below the printed panels the box carries on in plain yellow, down past
-      // the ends of the crayons, for the part that shows under iOS's toolbar.
-      skirts: [panel(yellow), panel(yellow), panel(yellow), panel(yellow)],
       tierDivider: panel(brown),
       dividers: [panel(brown), panel(brown)],
       // The lid is a cap hinged on the top edge of the back panel: a back
@@ -661,10 +658,7 @@
       [board, board, none, board, board, board].map((m) => (m === none ? m : card(null, 0xd8d1c2, THREE.BackSide)))
     );
     lining.position.y = S.height / 2;
-    // Plain blue below the printed walls, for the part under iOS's toolbar.
-    const skirt = new THREE.Mesh(new THREE.BoxGeometry(S.width, 160, S.depth), [blue, blue, none, none, blue, blue]);
-    skirt.position.y = -80;
-    eraserCarton.add(walls, lining, skirt);
+    eraserCarton.add(walls, lining);
     // A flap is hinged along one top edge and, shut, lies over the opening:
     // printed on top, plain board underneath. The back flap is the lid and
     // spans the whole opening; the front one reaches halfway; the side dust
@@ -753,41 +747,38 @@
     return { THREE, renderer, scene, camera, crayons, box: boxParts, clips };
   }
 
-  // Size and place the 3D canvas. Out on screen it is "sticky" to the bottom
-  // of the window and reaches CHIN pixels below it: iOS Safari clips fixed
-  // elements at the window's edge, but sticky ones are part of the page and
-  // carry on down behind its toolbar like the page does. Scene y = 0 is kept
-  // at the window's bottom edge. Parked, it sits at the foot of the page.
-  const CHIN = 140;
+  // Size and place the 3D canvas: fixed to the window while a box is out,
+  // parked at the foot of the page while both are put away. Scene y = 0 is
+  // the window's bottom edge.
+  //
+  // iOS Safari shows the page on down behind its toolbar but clips fixed
+  // elements at the window's edge, so an open box gets cut off there while
+  // the page carries on below it. So while a box is out, the page (its
+  // content and the wall drawings) is cut off at the window's edge too.
+  const clipped = [document.querySelector("main"), wall];
   let fitted = null;
   function fitCanvas(parked) {
     const { renderer, camera } = three;
     const canvas = renderer.domElement;
-    const tall = window.innerHeight + (parked ? 0 : CHIN);
     const key = `${parked} ${window.innerWidth} ${window.innerHeight}`;
     if (fitted !== key) {
       fitted = key;
       canvas.classList.toggle("parked", parked);
-      canvas.classList.toggle("stuck", !parked);
-      canvas.style.height = `${tall}px`;
-      canvas.style.marginTop = parked ? "" : `${-tall}px`; // takes no room in the page
+      canvas.style.height = `${window.innerHeight}px`;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(window.innerWidth, tall, false);
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
       camera.left = 0;
       camera.right = window.innerWidth;
-    }
-    if (parked) {
-      // (The page's own height: the parked canvas must not count itself.)
-      canvas.style.top = `${document.body.offsetHeight - window.innerHeight}px`;
       camera.top = window.innerHeight;
-    } else {
-      // Near the end of the page it can't stick all the way down; wherever it
-      // is, map the scene so y = 0 is still the window's bottom edge.
-      canvas.style.top = "";
-      camera.top = window.innerHeight - canvas.getBoundingClientRect().top;
+      camera.bottom = 0;
+      camera.updateProjectionMatrix();
     }
-    camera.bottom = camera.top - tall;
-    camera.updateProjectionMatrix();
+    // (The page's own height: the parked canvas must not count itself.)
+    canvas.style.top = parked ? `${document.body.offsetHeight - window.innerHeight}px` : "0";
+    for (const element of clipped) {
+      const hidden = parked ? 0 : element.getBoundingClientRect().bottom - window.innerHeight;
+      element.style.clipPath = hidden > 0 ? `inset(-400px -100vw ${hidden}px -100vw)` : "";
+    }
   }
 
   function frame(now) {
@@ -832,11 +823,6 @@
     place(b.leftInside, -w / 2 + 0.6, h / 2, 0, Math.PI / 2, d, h);
     place(b.right, w / 2, h / 2, 0, Math.PI / 2, d, h);
     place(b.rightInside, w / 2 - 0.6, h / 2, 0, Math.PI / 2, d, h);
-    const drop = l.gap * 6;
-    place(b.skirts[0], 0, -drop / 2, d / 2, 0, w, drop);
-    place(b.skirts[1], 0, -drop / 2, -d / 2, Math.PI, w, drop);
-    place(b.skirts[2], -w / 2, -drop / 2, 0, -Math.PI / 2, d, drop);
-    place(b.skirts[3], w / 2, -drop / 2, 0, Math.PI / 2, d, drop);
     // Dividers: one between the tiers, two splitting the box into compartments.
     const tierHeight = h * 0.86 + l.step;
     place(b.tierDivider, 0, tierHeight / 2, 0, 0, w, tierHeight);
