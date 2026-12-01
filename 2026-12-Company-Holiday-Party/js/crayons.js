@@ -777,10 +777,27 @@
     const GRIP = 15; // how far in from the corner it is held
     const corner = new Vector3(padW / 2 - GRIP, -(padH / 2 - GRIP), -padD / 2); // from the grip to the middle
     const middleFrom = (pose) => corner.clone().applyEuler(new Euler(pose.tip, pose.yaw, pose.roll, "ZXY"));
-    const scrub = stroke && stroke.erase ? Math.sin(now / 70) * 0.5 : 0;
+    // Scrubbing is never quite regular: the pace and the size of the swing
+    // wander, every so often picking new ones, and the pad bobs a little.
+    const wig = (sponge.wiggle ??= { phase: 0, speed: 14, pace: 14, size: 0.45, swing: 0.45, next: 0 });
+    let scrub = 0;
+    let bob = 0;
+    if (stroke && stroke.erase) {
+      if (now > wig.next) {
+        wig.pace = 9 + Math.random() * 12; // radians a second
+        wig.swing = 0.3 + Math.random() * 0.3;
+        wig.next = now + 250 + Math.random() * 500;
+      }
+      const settle = 1 - Math.exp(-5 * dt);
+      wig.speed += (wig.pace - wig.speed) * settle;
+      wig.size += (wig.swing - wig.size) * settle;
+      wig.phase += wig.speed * dt;
+      scrub = wig.size * Math.sin(wig.phase) + 0.08 * Math.sin(wig.phase * 2.7 + 1.3);
+      bob = 2.5 * Math.sin(wig.phase * 0.5 + 0.8) + 1.2 * Math.sin(wig.phase * 1.9);
+    }
     let want;
     if (held === ERASER && inHand(ERASER)) {
-      want = { x: pointer.x, y: height - pointer.y, z: 1900, tip: 0.3, yaw: 0, roll: -0.15 + scrub };
+      want = { x: pointer.x, y: height - pointer.y + bob, z: 1900, tip: 0.3, yaw: 0, roll: -0.15 + scrub };
     } else {
       const toMiddle = middleFrom(inBox);
       want = { ...inBox, x: inBox.x - toMiddle.x, y: inBox.y - toMiddle.y, z: inBox.z - toMiddle.z };
