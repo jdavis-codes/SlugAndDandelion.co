@@ -338,11 +338,30 @@
     return popped && popped.contains(event.target) ? popped : null;
   }
 
+  // Hovering pops a card up only once the pointer has settled on it for a
+  // moment, so sweeping across the rack doesn't flick every card in passing.
+  const SETTLE = 160; // milliseconds
+  let pending = null;
+  let pendingCard;
+  function popSoon(card) {
+    if (card === popped) {
+      clearTimeout(pending);
+      pending = null;
+      return;
+    }
+    if (pending && card === pendingCard) return;
+    clearTimeout(pending);
+    pendingCard = card;
+    pending = setTimeout(() => {
+      pending = null;
+      if (!drag && !noBrowsing()) popOut(pendingCard);
+    }, SETTLE);
+  }
   rackEl.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "mouse" && !drag && !noBrowsing()) popOut(cardAt(event));
+    if (event.pointerType === "mouse" && !drag && !noBrowsing()) popSoon(cardAt(event));
   });
   rackEl.addEventListener("pointerleave", (event) => {
-    if (event.pointerType === "mouse") popOut(null);
+    if (event.pointerType === "mouse") popSoon(null);
   });
   // Touch has no hover: tap a card to pop it, tap it again (or elsewhere) to drop it.
   rackEl.addEventListener("click", (event) => {
@@ -377,8 +396,24 @@
   let drag = null;
   let justDragged = false;
 
+  // Whether a point on screen is on the part of a card you can see: above its
+  // pocket's lip (which steps down past the number tab), wherever the card is.
+  function onVisiblePart(card, clientX, clientY) {
+    const li = card.closest(".slot");
+    const box = rackEl.getBoundingClientRect();
+    const u = rackEl.clientWidth / PHOTO_WIDTH;
+    const at = intoSlot(li.frame, (clientX - box.left) / u - li.frame.x, (clientY - box.top) / u - li.frame.y);
+    const lift = parseFloat(getComputedStyle(card).translate.split(" ")[1]) || 0;
+    const top = (card.offsetTop + lift) / u;
+    const left = card.offsetLeft / u;
+    const lip = at.x < PHOTO_WIDTH * 0.308 ? 0.5 : 20.7;
+    return at.x >= left && at.x <= left + card.offsetWidth / u && at.y >= top && at.y <= lip;
+  }
+
   function startDrag(event, card, rsvp) {
     if (drag || crayonOut() || (event.pointerType === "mouse" && event.button !== 0)) return;
+    // Only the strip that shows; the rest of the card is down in the pocket.
+    if (!onVisiblePart(card, event.clientX, event.clientY)) return;
     drag = { card, rsvp, x: event.clientX, y: event.clientY, moved: false, float: null, over: null };
     window.addEventListener("pointermove", onDragMove);
     window.addEventListener("pointerup", onDragEnd);
