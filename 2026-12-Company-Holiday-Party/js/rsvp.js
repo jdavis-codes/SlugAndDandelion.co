@@ -105,6 +105,8 @@
     const li = el("li", "slot");
     li.frame = frame;
     li.style.transform = place(frame.x, frame.y, frame.slope, frame.lean * frame.scale, frame.scale);
+    li.style.setProperty("--shear", frame.lean * frame.scale);
+    li.dataset.slot = number;
     const tab = el("span", "slot-number", String(number).padStart(2, "0"));
     tab.setAttribute("aria-hidden", "true");
     li.append(tab);
@@ -118,6 +120,12 @@
     card.style.setProperty("--tilt", `${((number * 37) % 9 - 4) * 0.3}deg`);
     card.style.setProperty("--nudge", `${((number * 53) % 7) - 3}`);
     card.tabIndex = 0;
+    card.dataset.id = rsvp.id;
+    if (myCards.has(rsvp.id)) {
+      card.classList.add("mine");
+      card.title = "Drag to move your card";
+      card.addEventListener("pointerdown", (event) => startDrag(event, card, rsvp));
+    }
 
     const head = el("div", "timecard-head");
     head.append(el("span", "timecard-name", rsvp.guests ? `${rsvp.name} +${rsvp.guests}` : rsvp.name));
@@ -139,15 +147,19 @@
     return li;
   }
 
-  // enteringIndex: the RSVP whose card is about to be filed by the animation.
-  function renderList(rsvps, headcount, enteringIndex = -1) {
-    const rows = Math.max(MIN_SLOTS, rsvps.length);
+  // enteringId: the RSVP whose card is about to be filed by the animation.
+  function renderList(rsvps, headcount, enteringId = null) {
+    shown = { rsvps, headcount };
+    // Each RSVP sits in the pocket the server gave it (slot, counted from 1).
+    const bySlot = new Map(rsvps.map((r) => [r.slot, r]));
+    const rows = Math.max(MIN_SLOTS, ...bySlot.keys());
     const spares = rows - POCKETS.length;
     popOut(null);
     drawSpares(spares);
     listEl.replaceChildren();
     for (let i = 0; i < rows; i++) {
-      listEl.append(slot(i + 1, rsvps[i] || null, i === enteringIndex, frameFor(i, spares)));
+      const rsvp = bySlot.get(i + 1) || null;
+      listEl.append(slot(i + 1, rsvp, rsvp && rsvp.id === enteringId, frameFor(i, spares)));
     }
     headcountEl.textContent = headcount ? `(${headcount})` : "";
   }
@@ -189,29 +201,36 @@
     return { x: (frame.scale * dx - lean * dy) / det, y: (dy - frame.slope * dx) / det };
   }
 
-  // Which pocket's card the pointer is over, going by rows so that a popped
-  // card never blocks the way to the cards it covers.
-  function cardAt(event) {
+  // Which pocket row a point on screen falls in, going by rows so that a
+  // popped card never blocks the way to the cards it covers.
+  function slotAt(clientX, clientY) {
     const box = rackEl.getBoundingClientRect();
     const u = rackEl.clientWidth / PHOTO_WIDTH;
-    const x = (event.clientX - box.left) / u;
-    const y = (event.clientY - box.top) / u;
+    const x = (clientX - box.left) / u;
+    const y = (clientY - box.top) / u;
     for (const li of listEl.children) {
       const at = intoSlot(li.frame, x - li.frame.x, y - li.frame.y);
-      if (at.y >= -13 && at.y < 32) return at.x > 0 && at.x < PHOTO_WIDTH ? li.querySelector(".timecard") : null;
+      if (at.y >= -13 && at.y < 32) return at.x > 0 && at.x < PHOTO_WIDTH ? li : null;
     }
+    return null;
+  }
+
+  function cardAt(event) {
+    const li = slotAt(event.clientX, event.clientY);
+    if (li) return li.querySelector(".timecard");
     // Above or below the rows: keep a popped card up while the pointer is on it.
     return popped && popped.contains(event.target) ? popped : null;
   }
 
   rackEl.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "mouse") popOut(cardAt(event));
+    if (event.pointerType === "mouse" && !drag) popOut(cardAt(event));
   });
   rackEl.addEventListener("pointerleave", (event) => {
     if (event.pointerType === "mouse") popOut(null);
   });
   // Touch has no hover: tap a card to pop it, tap it again (or elsewhere) to drop it.
   rackEl.addEventListener("click", (event) => {
+    if (justDragged) return;
     const card = cardAt(event);
     popOut(lastPointerType !== "mouse" && card === popped ? null : card);
   });
@@ -219,6 +238,112 @@
     lastPointerType = event.pointerType;
     if (!rackEl.contains(event.target)) popOut(null);
   });
+
+  // ── Moving your own card ───────────────────────────────────────────────────
+  // Cards filed from this browser can be dragged to any empty pocket. The
+  // server checks the private key it handed out when the card was filed.
+
+  const STORE = "sd-holiday-2026-cards";
+  let myCards = new Map(); // id → edit key
+  try {
+    myCards = new Map(JSON.parse(localStorage.getItem(STORE) || "[]"));
+  } catch (err) {
+    // No storage (private window): cards just can't be moved later.
+  }
+  function rememberCard(id, key) {
+    myCards.set(id, key);
+    try {
+      localStorage.setItem(STORE, JSON.stringify([...myCards]));
+    } catch (err) {}
+  }
+
+  let shown = { rsvps: [], headcount: 0 };
+  let drag = null;
+  let justDragged = false;
+
+  function startDrag(event, card, rsvp) {
+    if (drag || (event.pointerType === "mouse" && event.button !== 0)) return;
+    drag = { card, rsvp, x: event.clientX, y: event.clientY, moved: false, float: null, over: null };
+    window.addEventListener("pointermove", onDragMove);
+    window.addEventListener("pointerup", onDragEnd);
+    window.addEventListener("pointercancel", onDragEnd);
+  }
+
+  function onDragMove(event) {
+    if (!drag) return;
+    if (!drag.moved) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
+      // Lift the card out of the rack: a loose copy follows the pointer.
+      drag.moved = true;
+      popOut(null);
+      const float = el("div", "timecard drag-card");
+      float.append(drag.card.querySelector(".timecard-head").cloneNode(true));
+      float.style.width = `${drag.card.offsetWidth}px`;
+      float.style.setProperty("--u", `${rackEl.clientWidth / PHOTO_WIDTH}px`);
+      document.body.append(float);
+      drag.float = float;
+      drag.card.classList.add("lifted");
+    }
+    event.preventDefault();
+    drag.float.style.left = `${event.clientX}px`;
+    drag.float.style.top = `${event.clientY}px`;
+    const li = slotAt(event.clientX, event.clientY);
+    const free = li && (!li.querySelector(".timecard") || li.contains(drag.card)) ? li : null;
+    if (free !== drag.over) {
+      if (drag.over) drag.over.classList.remove("target");
+      if (free) free.classList.add("target");
+      drag.over = free;
+    }
+  }
+
+  async function onDragEnd() {
+    window.removeEventListener("pointermove", onDragMove);
+    window.removeEventListener("pointerup", onDragEnd);
+    window.removeEventListener("pointercancel", onDragEnd);
+    const { card, rsvp, moved, float, over } = drag;
+    drag = null;
+    if (!moved) return;
+    justDragged = true;
+    setTimeout(() => (justDragged = false), 0);
+    float.remove();
+    if (over) over.classList.remove("target");
+    const to = over ? Number(over.dataset.slot) : rsvp.slot;
+    if (to === rsvp.slot) {
+      card.classList.remove("lifted");
+      dropIn(card);
+      return;
+    }
+
+    // Put it in the new pocket straight away, then tell the server.
+    const from = rsvp.slot;
+    rsvp.slot = to;
+    renderList(shown.rsvps, shown.headcount);
+    dropIn(listEl.querySelector(`.timecard[data-id="${rsvp.id}"]`));
+    try {
+      const resp = await fetch("/api/rsvp", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: rsvp.id, key: myCards.get(rsvp.id), slot: to }),
+      });
+      if (!resp.ok) throw new Error();
+    } catch (err) {
+      // Someone got there first (or we're offline): put it back and refresh.
+      rsvp.slot = from;
+      loadList();
+    }
+  }
+
+  // Slide a card down into its pocket from just above it.
+  function dropIn(card) {
+    if (!card || reducedMotion()) return;
+    const u = rackEl.clientWidth / PHOTO_WIDTH;
+    card.style.transition = "none";
+    card.style.translate = `0 ${-(card.offsetHeight - 8 * u)}px`;
+    card.getBoundingClientRect();
+    card.style.transition = "translate 700ms cubic-bezier(0.16, 1, 0.3, 1)";
+    card.style.translate = "";
+    setTimeout(() => (card.style.transition = ""), 720);
+  }
 
   // ── Filing animation ──────────────────────────────────────────────────────
 
@@ -266,13 +391,13 @@
 
     // The time card starts where the paper card is, as big as it and turned
     // the same way. (Its slot is sheared, so the distance is converted first;
-    // the scale grows from the card's centre.)
+    // the scale grows from the card's transform origin.)
     const u = rackEl.clientWidth / PHOTO_WIDTH;
     const rest = target.getBoundingClientRect();
     const grow = from.width / target.offsetWidth;
     const move = intoSlot(target.closest(".slot").frame, from.left - rest.left, from.top - 24 - rest.top);
     const tx = move.x + ((grow - 1) * target.offsetWidth) / 2;
-    const ty = move.y + ((grow - 1) * target.offsetHeight) / 2;
+    const ty = move.y + (grow - 1) * target.offsetHeight * 0.7; // matches transform-origin in styles.css
     const pose = (x, y, turn, size) => `perspective(800px) translate3d(${x}px, ${y}px, 0) ${turn} scale(${size})`;
     target.style.transition = "none";
     target.style.transform = pose(tx, ty, "rotateX(42deg) rotateY(-30deg) rotateZ(-7deg)", grow);
@@ -290,7 +415,7 @@
 
     // Slide down into the pocket; the well's mask hides what goes in.
     target.style.transition = "transform 700ms cubic-bezier(0.16, 1, 0.3, 1)";
-    target.style.transform = pose(0, 0, "rotateX(0deg) rotateY(0deg) rotateZ(var(--tilt, 0deg))", 1);
+    target.style.transform = pose(0, 0, "rotateX(0deg) rotateY(0deg) rotateZ(0deg)", 1);
     await wait(730);
 
     ghost.remove();
@@ -317,7 +442,7 @@
     attendanceEl.classList.remove("rising");
   }
 
-  async function fileCard(name) {
+  async function fileCard(filed) {
     const animate = !reducedMotion();
     const ghost = animate ? makeGhost() : null;
     form.reset();
@@ -328,8 +453,7 @@
     let target = null;
     try {
       const data = await fetchList();
-      const mine = data.rsvps.map((r) => r.name).lastIndexOf(name);
-      renderList(data.rsvps, data.headcount, animate ? mine : -1);
+      renderList(data.rsvps, data.headcount, animate ? filed.id : null);
       target = listEl.querySelector(".timecard.pre");
     } catch (err) {
       // The RSVP is saved; the rack just couldn't refresh.
@@ -377,7 +501,8 @@
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.error || "Something went wrong.");
-      await fileCard(name);
+      if (data.id && data.key) rememberCard(data.id, data.key);
+      await fileCard(data);
     } catch (err) {
       setStatus(err.message || "Something went wrong. Try again?", true);
     } finally {
