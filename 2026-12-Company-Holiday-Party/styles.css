@@ -58,14 +58,16 @@ main {
   color: var(--ink-soft);
   font-weight: bold;
   text-align: center;
+  container-type: inline-size; /* so the title can scale to its width */
 }
 
 .sleeve .logo { width: 170px; color: var(--ink); }
 
 .sleeve h1 {
   margin: 20px 0 22px;
-  /* One line, underlined, sized to fit the envelope on any phone. */
-  font-size: clamp(1rem, 5.6vw, 1.45rem);
+  /* One line, underlined, scaled to span nearly the envelope's full width
+     (the title is about 11.7 times as wide as its font size). */
+  font-size: 8.2cqi;
   font-weight: bold;
   line-height: 1.1;
   white-space: nowrap;
