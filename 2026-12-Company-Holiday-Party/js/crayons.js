@@ -1,9 +1,10 @@
 // The secret box of crayons.
 // A box peeks out at the bottom of the page. Open it and a box of crayons
 // sits at the bottom of the screen, two tiers of them; pick one and
-// scribble on the wall (kept in this browser) or on your own time card (saved,
-// so everyone sees it). Box and crayons are three.js models wrapped in photos
-// of the real things.
+// scribble on the wall or on your own time card. Both are saved, so everyone
+// sees them. Beside the box is a magic eraser that rubs out anybody's
+// scribbles. Box and crayons are three.js models wrapped in photos of the
+// real things.
 (function () {
   // Thirty-two crayons from the 96 box, in the order they sit in
   // assets/crayons.webp: the first sixteen are the front row, the rest the back.
@@ -14,6 +15,7 @@
     "#f664af", "#ffaacc", "#fc6c85", "#ff1dce", "#ff6e4a", "#ffa474", "#ceff1d", "#76ff7a",
   ];
   const PER_ROW = 16;
+  const ERASER = COLORS.length; // "holding" this index means the magic eraser
   const VERSION = new URL(document.currentScript.src).searchParams.get("v");
   const asset = (path) => new URL(`assets/${path}${VERSION ? `?v=${VERSION}` : ""}`, document.baseURI).href;
 
@@ -29,19 +31,35 @@
   const pointer = { x: 0, y: 0, type: "mouse", moved: 0 };
 
   // ── Scribbles on the wall ──────────────────────────────────────────────────
-  // Strokes are stored in page coordinates (x from the page's centre line) and
-  // redrawn onto a screen-sized canvas as the page scrolls.
+  // Strokes are stored in page coordinates (x from the page's centre line),
+  // shared through /api/scribbles, and redrawn onto a screen-sized canvas as
+  // the page scrolls.
 
-  const WALL_STORE = "sd-holiday-2026-wall";
-  let wallStrokes = [];
-  try {
-    wallStrokes = JSON.parse(localStorage.getItem(WALL_STORE) || "[]");
-  } catch (err) {}
-  function saveWall() {
+  let wallStrokes = []; // { id, c, p: [x, y, …], t, b } — t and b: top and bottom
+  const extent = (stroke) => {
+    const ys = stroke.p.filter((_, i) => i % 2);
+    stroke.t = Math.min(...ys);
+    stroke.b = Math.max(...ys);
+    return stroke;
+  };
+
+  async function loadWall() {
+    if (stroke || document.hidden) return;
     try {
-      localStorage.setItem(WALL_STORE, JSON.stringify(wallStrokes.slice(-400)));
+      const resp = await fetch("/api/scribbles", { cache: "no-store" });
+      const data = await resp.json();
+      if (!resp.ok || stroke) return;
+      // Keep anything of ours that hasn't reached the server yet.
+      const unsent = wallStrokes.filter((s) => !s.id);
+      wallStrokes = data.strokes
+        .filter((s) => !erased.has(s.id))
+        .map((s) => extent({ id: s.id, c: s.c, p: JSON.parse(s.p) }))
+        .concat(unsent);
+      queueWall();
     } catch (err) {}
   }
+  const erased = new Set(); // ids rubbed out here, in case a refresh races the delete
+  setInterval(loadWall, 30000); // pick up other people's scribbles now and then
 
   // Paper tooth: random gaps knocked out of the wax so it looks like crayon.
   const grain = (() => {
@@ -99,6 +117,7 @@
   window.addEventListener("scroll", queueWall, { passive: true });
   window.addEventListener("resize", sizeWall);
   sizeWall();
+  loadWall();
 
   // ── Drawing ───────────────────────────────────────────────────────────────
 
@@ -114,25 +133,63 @@
     const target = event.target;
     if (target.closest("#crayon-ui, #crayon-box")) return;
 
-    const card = target.closest(".timecard.mine");
-    if (card) {
-      // On your own card: strokes are in the card's own units and saved with it.
-      const at = window.SDRack.point(card, event.clientX, event.clientY);
-      const strokes = card.rsvp.strokes;
-      if (!at || strokes.length >= 80 || JSON.stringify(strokes).length > 7000) return;
-      stroke = { card, c: COLORS[held], p: [Math.round(at.x), Math.round(at.y)] };
-      strokes.push(stroke);
-      window.SDRack.paint(card);
-    } else if (!target.closest(".sleeve, .card, .timecard, a, button, input, textarea, label")) {
-      const p = wallPoint(event);
-      stroke = { c: COLORS[held], p, t: p[1], b: p[1] };
-      wallStrokes.push(stroke);
-      queueWall();
+    if (held === ERASER) {
+      if (target.closest(".sleeve, .card, a, button, input, textarea, label")) return;
+      stroke = { erase: true, ids: [], cards: new Set() };
+      rub(event);
     } else {
-      return;
+      const card = target.closest(".timecard.mine");
+      if (card) {
+        // On your own card: strokes are in the card's own units and saved with it.
+        const at = window.SDRack.point(card, event.clientX, event.clientY);
+        const strokes = card.rsvp.strokes;
+        if (!at || strokes.length >= 80 || JSON.stringify(strokes).length > 7000) return;
+        stroke = { card, c: COLORS[held], p: [Math.round(at.x), Math.round(at.y)] };
+        strokes.push(stroke);
+        window.SDRack.paint(card);
+      } else if (!target.closest(".sleeve, .card, .timecard, a, button, input, textarea, label")) {
+        const p = wallPoint(event);
+        stroke = { c: COLORS[held], p, t: p[1], b: p[1] };
+        wallStrokes.push(stroke);
+        queueWall();
+      } else {
+        return;
+      }
     }
+    document.body.classList.add("scribbling");
     event.preventDefault();
   });
+
+  // The magic eraser: any stroke it touches comes off, whoever drew it.
+  function rub(event) {
+    const [x, y] = wallPoint(event);
+    const near = (p, px, py, reach) => {
+      for (let i = 0; i < p.length; i += 2) if (Math.hypot(p[i] - px, p[i + 1] - py) < reach) return true;
+      return false;
+    };
+    const kept = wallStrokes.filter((s) => s.b < y - 20 || s.t > y + 20 || !near(s.p, x, y, 16));
+    if (kept.length !== wallStrokes.length) {
+      for (const s of wallStrokes) {
+        if (!kept.includes(s) && s.id) {
+          stroke.ids.push(s.id);
+          erased.add(s.id);
+        }
+      }
+      wallStrokes = kept;
+      queueWall();
+    }
+    const card = event.target.closest && event.target.closest(".timecard");
+    const at = card && window.SDRack.point(card, event.clientX, event.clientY);
+    if (at) {
+      const strokes = card.rsvp.strokes;
+      const left = strokes.filter((s) => !near(s.p, at.x, at.y, 9));
+      if (left.length !== strokes.length) {
+        strokes.splice(0, strokes.length, ...left);
+        window.SDRack.paint(card);
+        stroke.cards.add(card);
+      }
+    }
+  }
 
   document.addEventListener("pointermove", (event) => {
     pointer.moved += Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y);
@@ -140,6 +197,7 @@
     pointer.y = event.clientY;
     pointer.type = event.pointerType;
     if (!stroke) return;
+    if (stroke.erase) return rub(event);
     const p = stroke.p;
     if (stroke.card) {
       const at = window.SDRack.point(stroke.card, event.clientX, event.clientY);
@@ -149,7 +207,7 @@
       window.SDRack.paint(stroke.card);
     } else {
       const [x, y] = wallPoint(event);
-      if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) < 3) return;
+      if (p.length >= 800 || Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) < 3) return;
       p.push(x, y);
       stroke.t = Math.min(stroke.t, y);
       stroke.b = Math.max(stroke.b, y);
@@ -159,29 +217,31 @@
 
   function endStroke() {
     if (!stroke) return;
-    if (stroke.card) {
-      const card = stroke.card;
-      delete stroke.card; // only colour and points are saved
+    const done = stroke;
+    stroke = null;
+    document.body.classList.remove("scribbling");
+    const send = (method, body) =>
+      fetch("/api/scribbles", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (done.erase) {
+      for (let i = 0; i < done.ids.length; i += 200) send("DELETE", { ids: done.ids.slice(i, i + 200) }).catch(() => {});
+      for (const card of done.cards) window.SDRack.erase(card);
+    } else if (done.card) {
+      const card = done.card;
+      delete done.card; // only colour and points are saved
       window.SDRack.save(card);
     } else {
-      saveWall();
+      // Save it to the wall for everyone; if that fails it was only ever ours.
+      send("POST", { c: done.c, p: done.p })
+        .then((resp) => (resp.ok ? resp.json() : Promise.reject()))
+        .then((data) => (done.id = data.id))
+        .catch(() => {
+          wallStrokes = wallStrokes.filter((s) => s !== done);
+          queueWall();
+        });
     }
-    stroke = null;
   }
   document.addEventListener("pointerup", endStroke);
   document.addEventListener("pointercancel", endStroke);
-
-  document.getElementById("crayon-wash").addEventListener("click", () => {
-    wallStrokes = [];
-    saveWall();
-    drawWall();
-    for (const card of document.querySelectorAll(".timecard.mine")) {
-      if (!card.rsvp.strokes.length) continue;
-      card.rsvp.strokes.length = 0;
-      window.SDRack.paint(card);
-      window.SDRack.save(card);
-    }
-  });
 
   // ── The box and its crayons (three.js) ────────────────────────────────────
   // The scene is measured in screen pixels, y up, with no perspective. The box
@@ -201,6 +261,7 @@
   function pick(index) {
     held = index;
     document.body.classList.toggle("crayon-held", held >= 0);
+    document.body.classList.toggle("eraser-held", held === ERASER);
   }
 
   function setOpen(next) {
@@ -270,10 +331,15 @@
     );
   }
 
-  // Which crayon a point on screen is over (-1: none, -2: the box itself).
+  // The magic eraser rests on the box's front rim, at the left.
+  const eraserRest = (l) => project(-l.width / 2 + l.gap * 2.2, l.height + l.gap * 0.5, l.depth / 2 + l.gap * 0.6, l);
+
+  // What a point on screen is over: a crayon, ERASER, -1 for nothing or -2 for the box.
   function crayonAt(clientX, clientY) {
     const l = layout();
     const y = window.innerHeight - clientY;
+    const sponge = eraserRest(l);
+    if (Math.hypot(clientX - sponge.x, y - sponge.y) < l.gap * 1.5) return ERASER;
     let best = -1;
     let nearest = l.gap * 0.9;
     for (let i = 0; i < COLORS.length; i++) {
@@ -362,6 +428,14 @@
     };
     scene.add(boxGroup);
 
+    // The magic eraser: a plain white sponge block.
+    const eraser = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 })
+    );
+    scene.add(eraser);
+    boxParts.eraser = eraser;
+
     const paper = new THREE.MeshStandardMaterial({ map: labels, roughness: 0.85 });
 
     // One crayon, built with its tip at the origin and its body hanging down,
@@ -447,6 +521,12 @@
     b.lidEars.forEach((ear, n) => place(ear, (n ? 1 : -1) * (w / 2), d / 2, lip / 2, Math.PI / 2, lip, d));
     const top = project(0, h + d + lip, -d / 2, l).y;
     ui.style.height = `${Math.round(Math.max(top, slotOf(PER_ROW, l, 0).y) + 24)}px`;
+
+    // The eraser: on the rim, or flat under the pointer when it is in hand.
+    const sponge = held === ERASER && inHand(ERASER) ? { x: pointer.x, y: height - pointer.y, z: 1500 } : eraserRest(l);
+    b.eraser.position.set(sponge.x, sponge.y + (held === ERASER || hover === ERASER ? 6 : 0), sponge.z);
+    b.eraser.rotation.set(TIP, YAW, 0);
+    b.eraser.scale.set(l.gap * 2.6, l.gap * 0.7, l.gap * 1.3);
 
     three.crayons.forEach((crayon, i) => {
       // Where this crayon wants its tip, and how it wants to lean.

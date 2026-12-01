@@ -26,7 +26,10 @@ body {
 main {
   position: relative;
   z-index: 1; /* above the wall scribbles */
-  max-width: 460px;
+  /* Phone width on every screen: wall scribbles are shared in real pixels
+     from the centre line, so the content must sit in the same place for
+     everyone. A wider screen just shows more wall either side. */
+  max-width: 390px;
   margin: 0 auto;
   padding: 28px 16px 72px;
 }
@@ -506,22 +509,6 @@ body.crayon-open #crayon-box { translate: 0 60px; }
 }
 
 #crayon-ui[hidden], #crayon-scene[hidden] { display: none; }
-
-#crayon-wash {
-  position: absolute;
-  left: 6px;
-  top: 0;
-  width: auto;
-  padding: 4px 8px 2px;
-  border: 0;
-  background: rgba(27, 29, 42, 0.8);
-  color: var(--card);
-  font-size: 0.68rem;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-#crayon-wash:hover { background: var(--ink); color: #fff; }
 
 #crayon-scene {
   position: fixed;

@@ -149,6 +149,15 @@
       return x >= 0 && x <= 206 && y >= 0 && y <= 207 ? { x, y } : null;
     },
     paint: paintDoodle,
+    // The magic eraser: anyone may take strokes off any card.
+    async erase(card) {
+      const { id, strokes } = card.rsvp;
+      await fetch("/api/rsvp", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, erase: strokes }),
+      }).catch(() => {});
+    },
     async save(card) {
       const { id, strokes } = card.rsvp;
       await fetch("/api/rsvp", {
@@ -159,6 +168,10 @@
     },
   };
   const crayonOut = () => document.body.classList.contains("crayon-held");
+  // With a crayon you only work on your own card; with the eraser you can
+  // still flick through everyone's (but not while rubbing).
+  const noBrowsing = () =>
+    document.body.classList.contains("scribbling") || (crayonOut() && !document.body.classList.contains("eraser-held"));
 
   // One rack pocket. With an RSVP it holds a time card; without, it stays empty.
   function slot(number, rsvp, entering, frame) {
@@ -283,14 +296,14 @@
   }
 
   rackEl.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "mouse" && !drag && !crayonOut()) popOut(cardAt(event));
+    if (event.pointerType === "mouse" && !drag && !noBrowsing()) popOut(cardAt(event));
   });
   rackEl.addEventListener("pointerleave", (event) => {
     if (event.pointerType === "mouse") popOut(null);
   });
   // Touch has no hover: tap a card to pop it, tap it again (or elsewhere) to drop it.
   rackEl.addEventListener("click", (event) => {
-    if (justDragged || crayonOut()) return;
+    if (justDragged || noBrowsing()) return;
     const card = cardAt(event);
     popOut(lastPointerType !== "mouse" && card === popped ? null : card);
   });
