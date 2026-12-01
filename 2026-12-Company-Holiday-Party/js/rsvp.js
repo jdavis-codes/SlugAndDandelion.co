@@ -1,0 +1,550 @@
+(function () {
+  // Where each of the photo's 24 pockets sits, measured from assets/rack.webp
+  // (292px wide): [x offset, y of the slot's top edge, slant of the pocket's
+  // lip (dy/dx), vertical scale]. The photo is in perspective, so these drift
+  // from the top pocket to the bottom one.
+  const POCKETS = [[-8.242, 60.1048, 0.077, 1.0588],
+    [-7.396, 105.8354, 0.0893, 1.0515],
+    [-6.586, 151.3443, 0.1008, 1.0445],
+    [-5.815, 196.6305, 0.1117, 1.0376],
+    [-5.083, 241.6938, 0.1219, 1.0309],
+    [-4.387, 286.534, 0.1316, 1.0245],
+    [-3.731, 331.1513, 0.1408, 1.0182],
+    [-3.11, 375.5462, 0.1496, 1.0121],
+    [-2.53, 419.7194, 0.158, 1.0062],
+    [-1.985, 463.6718, 0.166, 1.0006],
+    [-1.48, 507.4045, 0.1738, 0.9951],
+    [-1.011, 550.9188, 0.1814, 0.9898],
+    [-0.582, 594.2162, 0.1888, 0.9847],
+    [-0.189, 637.2983, 0.1961, 0.9799],
+    [0.164, 680.1668, 0.2033, 0.9752],
+    [0.481, 722.8236, 0.2106, 0.9707],
+    [0.758, 765.2704, 0.2179, 0.9664],
+    [1.0, 807.5094, 0.2254, 0.9623],
+    [1.201, 849.5423, 0.233, 0.9585],
+    [1.367, 891.3713, 0.2409, 0.9548],
+    [1.493, 932.9982, 0.249, 0.9513],
+    [1.582, 974.4251, 0.2575, 0.948],
+    [1.632, 1015.6537, 0.2664, 0.9449],
+    [1.646, 1056.6859, 0.2758, 0.9421]];
+  const PHOTO_WIDTH = 292;
+  const LIP = 20.7; // how far below a slot's top edge the pocket's lip is
+  const LEAN = 0.13; // cards lean with the rack: sideways drift per unit of height
+  // Spare pockets (past 24 RSVPs) go in mid-rack: the photo is split along
+  // the top edge of pocket 12 and copies of that pocket fill the gap.
+  // at: pockets above the split; top/slope: the split line; pitch: height of
+  // one spare; drift: how far the rack wanders sideways per unit of height.
+  const SPARE = { at: 11, top: 551.102, slope: 0.1814, pitch: 44.5, drift: 0.01 };
+  const MIN_SLOTS = POCKETS.length; // the whole photo is always shown
+
+  const form = document.getElementById("rsvp-form");
+  const statusEl = document.getElementById("rsvp-status");
+  const listEl = document.getElementById("guest-list");
+  const headcountEl = document.getElementById("headcount");
+  const signatureEl = document.getElementById("signature");
+  const button = form.querySelector("button");
+  const rackEl = document.querySelector(".rack-inner");
+  const upperEl = document.getElementById("rack-upper");
+  const lowerEl = document.getElementById("rack-lower");
+  const extrasEl = document.getElementById("rack-extras");
+  const attendanceEl = document.querySelector(".attendance");
+  const filedEl = document.getElementById("filed");
+  const fields = form.elements;
+
+  function stampDate() {
+    fields.date.value = new Date().toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "2-digit" });
+  }
+
+  function setStatus(text, isError) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle("error", Boolean(isError));
+  }
+
+  // CSS for shearing a flat box onto the photo at (x, y) source pixels.
+  function place(x, y, slope, lean, scale) {
+    return `translate(calc(${x} * var(--u)), calc(${y} * var(--u))) matrix(1, ${slope}, ${lean}, ${scale}, 0, 0)`;
+  }
+
+  // The geometry of row `row` (0 = top) when the rack holds `spares` spare pockets.
+  function frameFor(row, spares) {
+    // Rows above the split are untouched; spares repeat the pocket at the
+    // split, each one lower; everything after is pushed down past them.
+    const pushed = row < SPARE.at ? 0 : Math.min(row - SPARE.at, spares);
+    const [x, y, slope, scale] = POCKETS[row - pushed];
+    const down = pushed * SPARE.pitch;
+    return { x: x - LEAN * scale * LIP + down * SPARE.drift, y: y + down, slope, scale, lean: LEAN };
+  }
+
+  // Split the photo and fill the gap with spare pockets, only past 24 RSVPs.
+  function drawSpares(spares) {
+    const down = spares * SPARE.pitch;
+    const left = `calc(${SPARE.top} * var(--u))`;
+    const right = `calc(${SPARE.top + SPARE.slope * PHOTO_WIDTH} * var(--u))`;
+    extrasEl.replaceChildren();
+    rackEl.style.setProperty("--extra", down);
+    upperEl.style.clipPath = spares ? `polygon(0 0, 100% 0, 100% ${right}, 0 ${left})` : "";
+    lowerEl.hidden = !spares;
+    lowerEl.style.clipPath = `polygon(0 ${left}, 100% ${right}, 100% 100%, 0 100%)`;
+    lowerEl.style.transform = `translate(calc(${down * SPARE.drift} * var(--u)), calc(${down} * var(--u)))`;
+    for (let i = 0; i < spares; i++) {
+      const tile = el("div", "rack-tile");
+      tile.style.transform = place(i * SPARE.pitch * SPARE.drift, SPARE.top + i * SPARE.pitch, SPARE.slope, 0, 1);
+      extrasEl.append(tile);
+    }
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  // One rack pocket. With an RSVP it holds a time card; without, it stays empty.
+  function slot(number, rsvp, entering, frame) {
+    const li = el("li", "slot");
+    li.frame = frame;
+    li.style.transform = place(frame.x, frame.y, frame.slope, frame.lean * frame.scale, frame.scale);
+    li.dataset.slot = number;
+    const tab = el("span", "slot-number", String(number).padStart(2, "0"));
+    tab.setAttribute("aria-hidden", "true");
+    li.append(tab);
+    if (!rsvp) {
+      li.classList.add("empty");
+      return li;
+    }
+
+    const card = el("div", entering ? "timecard pre" : "timecard");
+    // Each card sits a little off-centre, the same way every visit.
+    card.style.setProperty("--nudge", `${((number * 53) % 7) - 3}`);
+    card.tabIndex = 0;
+    card.dataset.id = rsvp.id;
+    if (myCards.has(rsvp.id)) {
+      card.classList.add("mine");
+      card.title = "Drag to move your card";
+      card.addEventListener("pointerdown", (event) => startDrag(event, card, rsvp));
+    }
+
+    const head = el("div", "timecard-head");
+    head.append(el("span", "timecard-name", rsvp.guests ? `${rsvp.name} +${rsvp.guests}` : rsvp.name));
+    const role = [rsvp.position, rsvp.dept].filter(Boolean).join(", ");
+    if (role) head.append(el("span", "timecard-role", role));
+
+    const memo = el("div", "timecard-memo");
+    memo.append(el("span", "memo-text", rsvp.boss_message || "Nothing to report."));
+
+    card.append(head, memo);
+    card.addEventListener("focus", () => popOut(card));
+    card.addEventListener("blur", () => popOut(null));
+
+    // The well is the mask that hides whatever part of the card is in the pocket.
+    const well = el("div", "well");
+    well.append(card);
+    li.append(well);
+    return li;
+  }
+
+  // enteringId: the RSVP whose card is about to be filed by the animation.
+  function renderList(rsvps, headcount, enteringId = null) {
+    shown = { rsvps, headcount };
+    // Each RSVP sits in the pocket the server gave it (slot, counted from 1).
+    const bySlot = new Map(rsvps.map((r) => [r.slot, r]));
+    const rows = Math.max(MIN_SLOTS, ...bySlot.keys());
+    const spares = rows - POCKETS.length;
+    popOut(null);
+    drawSpares(spares);
+    listEl.replaceChildren();
+    for (let i = 0; i < rows; i++) {
+      const rsvp = bySlot.get(i + 1) || null;
+      listEl.append(slot(i + 1, rsvp, rsvp && rsvp.id === enteringId, frameFor(i, spares)));
+    }
+    headcountEl.textContent = headcount ? `(${headcount})` : "";
+  }
+
+  async function fetchList() {
+    const resp = await fetch("/api/rsvp", { cache: "no-store" });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error);
+    return data;
+  }
+
+  async function loadList() {
+    try {
+      const data = await fetchList();
+      renderList(data.rsvps, data.headcount);
+    } catch (err) {
+      renderList([], 0);
+    }
+  }
+
+  // ── Popping cards up out of the rack ──────────────────────────────────────
+  // Run the pointer (or a finger) down the rack and each card juts straight up
+  // out of its pocket in turn.
+
+  let popped = null;
+  let lastPointerType = "mouse";
+
+  function popOut(card) {
+    if (card === popped) return;
+    if (popped) popped.classList.remove("out");
+    popped = card && !card.classList.contains("pre") ? card : null;
+    if (popped) popped.classList.add("out");
+  }
+
+  // Turn a distance on screen into the same distance inside a slot's sheared box.
+  function intoSlot(frame, dx, dy) {
+    const lean = frame.lean * frame.scale;
+    const det = frame.scale - lean * frame.slope;
+    return { x: (frame.scale * dx - lean * dy) / det, y: (dy - frame.slope * dx) / det };
+  }
+
+  // Which pocket row a point on screen falls in, going by rows so that a
+  // popped card never blocks the way to the cards it covers.
+  function slotAt(clientX, clientY) {
+    const box = rackEl.getBoundingClientRect();
+    const u = rackEl.clientWidth / PHOTO_WIDTH;
+    const x = (clientX - box.left) / u;
+    const y = (clientY - box.top) / u;
+    for (const li of listEl.children) {
+      const at = intoSlot(li.frame, x - li.frame.x, y - li.frame.y);
+      if (at.y >= -13 && at.y < 32) return at.x > 0 && at.x < PHOTO_WIDTH ? li : null;
+    }
+    return null;
+  }
+
+  function cardAt(event) {
+    const li = slotAt(event.clientX, event.clientY);
+    if (li) return li.querySelector(".timecard");
+    // Above or below the rows: keep a popped card up while the pointer is on it.
+    return popped && popped.contains(event.target) ? popped : null;
+  }
+
+  rackEl.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse" && !drag) popOut(cardAt(event));
+  });
+  rackEl.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse") popOut(null);
+  });
+  // Touch has no hover: tap a card to pop it, tap it again (or elsewhere) to drop it.
+  rackEl.addEventListener("click", (event) => {
+    if (justDragged) return;
+    const card = cardAt(event);
+    popOut(lastPointerType !== "mouse" && card === popped ? null : card);
+  });
+  document.addEventListener("pointerdown", (event) => {
+    lastPointerType = event.pointerType;
+    if (!rackEl.contains(event.target)) popOut(null);
+  });
+
+  // ── Moving your own card ───────────────────────────────────────────────────
+  // Cards filed from this browser can be dragged to any empty pocket. The
+  // server checks the private key it handed out when the card was filed.
+
+  const STORE = "sd-holiday-2026-cards";
+  let myCards = new Map(); // id → edit key
+  try {
+    myCards = new Map(JSON.parse(localStorage.getItem(STORE) || "[]"));
+  } catch (err) {
+    // No storage (private window): cards just can't be moved later.
+  }
+  function rememberCard(id, key) {
+    myCards.set(id, key);
+    try {
+      localStorage.setItem(STORE, JSON.stringify([...myCards]));
+    } catch (err) {}
+  }
+
+  let shown = { rsvps: [], headcount: 0 };
+  let drag = null;
+  let justDragged = false;
+
+  function startDrag(event, card, rsvp) {
+    if (drag || (event.pointerType === "mouse" && event.button !== 0)) return;
+    drag = { card, rsvp, x: event.clientX, y: event.clientY, moved: false, float: null, over: null };
+    window.addEventListener("pointermove", onDragMove);
+    window.addEventListener("pointerup", onDragEnd);
+    window.addEventListener("pointercancel", onDragEnd);
+  }
+
+  function onDragMove(event) {
+    if (!drag) return;
+    if (!drag.moved) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
+      // Lift the card out of the rack. Inside its pocket it is masked, so an
+      // exact copy (same slant, colour and message) follows the pointer,
+      // held at the spot where it was grabbed.
+      drag.moved = true;
+      const box = drag.card.getBoundingClientRect();
+      const frame = drag.card.closest(".slot").frame;
+      const float = drag.card.cloneNode(true);
+      float.classList.remove("out");
+      float.classList.add("drag-card");
+      float.removeAttribute("tabindex");
+      float.style.width = `${drag.card.offsetWidth}px`;
+      float.style.height = `${drag.card.offsetHeight}px`;
+      float.style.transform = `matrix(1, ${frame.slope}, ${frame.lean * frame.scale}, ${frame.scale}, 0, 0)`;
+      float.style.setProperty("--u", `${rackEl.clientWidth / PHOTO_WIDTH}px`);
+      drag.grabX = drag.x - box.left;
+      drag.grabY = drag.y - box.top;
+      document.body.append(float);
+      drag.float = float;
+      popOut(null);
+      drag.card.classList.add("lifted");
+      document.body.classList.add("dragging");
+      window.getSelection()?.removeAllRanges();
+    }
+    event.preventDefault();
+    drag.float.style.left = `${event.clientX - drag.grabX}px`;
+    drag.float.style.top = `${event.clientY - drag.grabY}px`;
+    const li = slotAt(event.clientX, event.clientY);
+    const free = li && (!li.querySelector(".timecard") || li.contains(drag.card)) ? li : null;
+    if (free !== drag.over) {
+      if (drag.over) drag.over.classList.remove("target");
+      if (free) free.classList.add("target");
+      drag.over = free;
+    }
+  }
+
+  async function onDragEnd() {
+    window.removeEventListener("pointermove", onDragMove);
+    window.removeEventListener("pointerup", onDragEnd);
+    window.removeEventListener("pointercancel", onDragEnd);
+    const { card, rsvp, moved, float, over } = drag;
+    drag = null;
+    if (!moved) return;
+    justDragged = true;
+    setTimeout(() => (justDragged = false), 0);
+    float.remove();
+    document.body.classList.remove("dragging");
+    if (over) over.classList.remove("target");
+    const to = over ? Number(over.dataset.slot) : rsvp.slot;
+    if (to === rsvp.slot) {
+      card.classList.remove("lifted");
+      dropIn(card);
+      return;
+    }
+
+    // Put it in the new pocket straight away, then tell the server.
+    const from = rsvp.slot;
+    rsvp.slot = to;
+    renderList(shown.rsvps, shown.headcount);
+    dropIn(listEl.querySelector(`.timecard[data-id="${rsvp.id}"]`));
+    try {
+      const resp = await fetch("/api/rsvp", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: rsvp.id, key: myCards.get(rsvp.id), slot: to }),
+      });
+      if (!resp.ok) throw new Error();
+    } catch (err) {
+      // Someone got there first (or we're offline): put it back and refresh.
+      rsvp.slot = from;
+      loadList();
+    }
+  }
+
+  // Slide a card down into its pocket from just above it.
+  function dropIn(card) {
+    if (!card || reducedMotion()) return;
+    const u = rackEl.clientWidth / PHOTO_WIDTH;
+    card.style.transition = "none";
+    card.style.translate = `0 ${-(card.offsetHeight - 8 * u)}px`;
+    card.getBoundingClientRect();
+    card.style.transition = "translate 700ms cubic-bezier(0.16, 1, 0.3, 1)";
+    card.style.translate = "";
+    setTimeout(() => (card.style.transition = ""), 720);
+  }
+
+  // ── Filing animation ──────────────────────────────────────────────────────
+
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // A look-alike of the filled-in form that can fly around the page.
+  function makeGhost() {
+    const ghost = form.cloneNode(true);
+    ghost.className = "card card-ghost";
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.removeAttribute("id");
+    ghost.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    const originals = form.querySelectorAll("input, textarea");
+    ghost.querySelectorAll("input, textarea").forEach((input, i) => {
+      input.value = originals[i].value;
+      input.checked = originals[i].checked;
+      input.tabIndex = -1;
+    });
+    return ghost;
+  }
+
+  // The paper card tips back and dissolves while its time card, full length
+  // the whole way, swings over to the rack and slides down into the pocket.
+  async function flyIntoPocket(ghost, target) {
+    target.closest(".slot").scrollIntoView({ block: "center", behavior: "smooth" });
+    await wait(550);
+
+    const from = form.getBoundingClientRect();
+    Object.assign(ghost.style, {
+      left: `${from.left}px`,
+      top: `${from.top}px`,
+      width: `${from.width}px`,
+      height: `${from.height}px`,
+    });
+    document.body.append(ghost);
+    form.style.visibility = "hidden";
+    await nextFrame();
+
+    // Lift off: tip back and swing sideways in 3D.
+    ghost.style.setProperty("--fly", "450ms");
+    ghost.style.transform = "perspective(900px) translate3d(0, -24px, 0) rotateX(46deg) rotateY(-16deg) rotateZ(-5deg) scale(0.86)";
+    await wait(360);
+
+    // The time card starts where the paper card is, as big as it and turned
+    // the same way. (Its slot is sheared, so the distance is converted first;
+    // the scale grows from the card's centre.)
+    const u = rackEl.clientWidth / PHOTO_WIDTH;
+    const rest = target.getBoundingClientRect();
+    const grow = from.width / target.offsetWidth;
+    const move = intoSlot(target.closest(".slot").frame, from.left - rest.left, from.top - 24 - rest.top);
+    const tx = move.x + ((grow - 1) * target.offsetWidth) / 2;
+    const ty = move.y + ((grow - 1) * target.offsetHeight) / 2;
+    const pose = (x, y, turn, size) => `perspective(800px) translate3d(${x}px, ${y}px, 0) ${turn} scale(${size})`;
+    target.style.transition = "none";
+    target.style.transform = pose(tx, ty, "rotateX(42deg) rotateY(-30deg) rotateZ(-7deg)", grow);
+    await nextFrame();
+
+    // Swing round to hover just above the pocket, flat against the rack.
+    const above = -(target.offsetHeight - 8 * u);
+    target.style.transition = "transform 850ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease-out";
+    target.style.transform = pose(0, above, "rotateX(0deg) rotateY(0deg) rotateZ(0deg)", 1);
+    target.classList.remove("pre");
+    ghost.style.setProperty("--fly", "700ms");
+    ghost.style.transform = "perspective(900px) translate3d(0, 30px, 0) rotateX(62deg) rotateY(-26deg) rotateZ(-8deg) scale(0.72)";
+    ghost.style.opacity = "0";
+    await wait(760);
+
+    // Slide down into the pocket; the well's mask hides what goes in.
+    target.style.transition = "transform 700ms cubic-bezier(0.16, 1, 0.3, 1)";
+    target.style.transform = pose(0, 0, "rotateX(0deg) rotateY(0deg) rotateZ(0deg)", 1);
+    await wait(730);
+
+    ghost.remove();
+    target.style.transition = "none";
+    target.style.transform = "";
+    target.getBoundingClientRect();
+    target.style.transition = "";
+  }
+
+  // The form is done with: tuck it away and bring the rack up to the top.
+  async function raiseRack(animate) {
+    const before = attendanceEl.getBoundingClientRect().top;
+    form.hidden = true;
+    form.style.visibility = "";
+    filedEl.hidden = false;
+    window.scrollTo({ top: attendanceEl.getBoundingClientRect().top + window.scrollY - 20, behavior: "instant" });
+    if (!animate) return;
+    const after = attendanceEl.getBoundingClientRect().top;
+    attendanceEl.style.transform = `translateY(${before - after}px)`;
+    await nextFrame();
+    attendanceEl.classList.add("rising");
+    attendanceEl.style.transform = "";
+    await wait(850);
+    attendanceEl.classList.remove("rising");
+  }
+
+  async function fileCard(filed) {
+    const animate = !reducedMotion();
+    const ghost = animate ? makeGhost() : null;
+    form.reset();
+    stampDate();
+    signatureEl.textContent = "";
+    setStatus("");
+
+    let target = null;
+    try {
+      const data = await fetchList();
+      renderList(data.rsvps, data.headcount, animate ? filed.id : null);
+      target = listEl.querySelector(".timecard.pre");
+    } catch (err) {
+      // The RSVP is saved; the rack just couldn't refresh.
+    }
+    if (target) await flyIntoPocket(ghost, target);
+    await raiseRack(animate);
+  }
+
+  fields.name.addEventListener("input", () => {
+    signatureEl.textContent = fields.name.value;
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const name = fields.name.value.trim();
+    if (!name) {
+      setStatus("Name is required for our records.", true);
+      fields.name.focus();
+      return;
+    }
+    const email = fields.email.value.trim();
+    if (email && !/^\S+@\S+\.\S+$/.test(email)) {
+      setStatus("That email doesn't look right.", true);
+      fields.email.focus();
+      return;
+    }
+    button.disabled = true;
+    setStatus("Filing…");
+    try {
+      const resp = await fetch("/api/rsvp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name,
+          guests: fields.plus_one.checked ? 1 : 0,
+          position: fields.position.value,
+          dept: fields.dept.value,
+          fav_color: fields.fav_color.value,
+          birthday: fields.birthday.value,
+          message: fields.message.value,
+          boss_message: fields.boss_message.value,
+          email: fields.email.value,
+          phone: fields.phone.value,
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.error || "Something went wrong.");
+      if (data.id && data.key) rememberCard(data.id, data.key);
+      await fileCard(data);
+    } catch (err) {
+      setStatus(err.message || "Something went wrong. Try again?", true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  // "File another card": a fresh card slides in from the top of the screen
+  // while the rack makes room below it.
+  document.getElementById("file-another").addEventListener("click", async () => {
+    const animate = !reducedMotion();
+    const rackBefore = attendanceEl.getBoundingClientRect().top;
+    filedEl.hidden = true;
+    form.hidden = false;
+    window.scrollTo({ top: form.getBoundingClientRect().top + window.scrollY - 12, behavior: "instant" });
+    if (animate) {
+      const rackAfter = attendanceEl.getBoundingClientRect().top;
+      form.style.transform = `translateY(${-form.getBoundingClientRect().bottom - 20}px)`;
+      attendanceEl.style.transform = `translateY(${rackBefore - rackAfter}px)`;
+      await nextFrame();
+      form.classList.add("sliding");
+      attendanceEl.classList.add("sliding");
+      form.style.transform = "";
+      attendanceEl.style.transform = "";
+      await wait(750);
+      form.classList.remove("sliding");
+      attendanceEl.classList.remove("sliding");
+    }
+    fields.name.focus({ preventScroll: true });
+  });
+
+  stampDate();
+  renderList([], 0);
+  loadList();
+})();

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ── Update this each month ──────────────────────────────────────────────────
-CURRENT_MONTH="2026-08-SPORTS"
+CURRENT_MONTH="2026-12-Company-Holiday-Party"
 # ────────────────────────────────────────────────────────────────────────────
 
 if [ -n "${CF_PAGES_COMMIT_SHA:-}" ]; then
@@ -14,8 +14,8 @@ else
 fi
 
 CONFIG_CONTENT="window.SD_CONFIG = {
-  supabaseUrl: \"$SUPABASE_URL\",
-  supabaseAnonKey: \"$SUPABASE_ANON_KEY\"
+  supabaseUrl: \"${SUPABASE_URL:-}\",
+  supabaseAnonKey: \"${SUPABASE_ANON_KEY:-}\"
 };"
 
 # Build a clean dist/
@@ -25,27 +25,43 @@ mkdir -p dist
 # Copy current month's site to root of dist/
 cp -r "${CURRENT_MONTH}/." dist/
 
-# Replace cache-busting token in HTML with a per-deploy version.
-while IFS= read -r -d '' html_file; do
-  sed -i.bak "s/__ASSET_VERSION__/${ASSET_VERSION}/g" "$html_file"
-  rm "$html_file.bak"
-done < <(find dist -type f -name "*.html" -print0)
+# Replace cache-busting token in HTML and CSS with a per-deploy version.
+while IFS= read -r -d '' stamped_file; do
+  sed -i.bak "s/__ASSET_VERSION__/${ASSET_VERSION}/g" "$stamped_file"
+  rm "$stamped_file.bak"
+done < <(find dist -type f \( -name "*.html" -o -name "*.css" \) -print0)
 
 # Inject config
 mkdir -p dist/js
 echo "$CONFIG_CONTENT" > dist/js/config.js
+
+# Tell the RSVP API (functions/) which party is live, so each month's
+# guest list starts empty without touching the database.
+cat > functions/_party.js <<PARTY_EOF
+// Overwritten by build.sh on every deploy with CURRENT_MONTH.
+// RSVPs are stored per party, so a new month starts with an empty list.
+export const PARTY = "${CURRENT_MONTH}";
+PARTY_EOF
 
 # Copy archive so /archive/ stays accessible
 if [ -d archive ]; then
   cp -r archive dist/archive
 fi
 
-# Disable browser caching for all files served by Cloudflare Pages.
+# Disable browser caching for everything served by Cloudflare Pages, except
+# the current site's images: those are requested with ?v=<deploy version>, so
+# they can be cached for good and still change on the next deploy.
 cat > dist/_headers <<'EOF'
 /*
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Pragma: no-cache
   Expires: 0
+
+/assets/*
+  ! Cache-Control
+  ! Pragma
+  ! Expires
+  Cache-Control: public, max-age=31536000, immutable
 EOF
 
 echo "Built dist/ from ${CURRENT_MONTH}"

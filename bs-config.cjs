@@ -18,10 +18,10 @@ module.exports = {
     ],
   },
   files: [
-    "2026-08-SPORTS/**/*",
+    "2026-12-Company-Holiday-Party/**/*",
     "archive/**/*",
   ],
-  startPath: "2026-08-SPORTS/",
+  startPath: "2026-12-Company-Holiday-Party/",
   port: 3000,
   ui: {
     port: 3001,
