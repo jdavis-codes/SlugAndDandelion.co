@@ -189,7 +189,7 @@
   // stand in two tiers inside. A crayon's position is where its tip is.
 
   const TIP = 0.42; // how far the box is tipped towards the viewer (radians)
-  const LENGTH = 20.55; // a crayon's length, in radii
+  const LENGTH = 20.1; // a crayon's length, in radii
 
   let three = null; // { renderer, scene, camera, crayons, box } once loaded
   let running = false;
@@ -346,16 +346,20 @@
         spin.add(mesh);
         return mesh;
       };
-      part(0.22, 0.6, 1.7, 0, wax); // point
-      part(0.6, 0.94, 0.35, -1.7, wax); // shoulder
-      part(0.94, 0.94, 0.8, -2.05, wax); // bare wax above the label
-      const label = part(1, 1, 17, -2.85, paper);
-      part(0.94, 0.94, 0.7, -19.85, wax); // flat end
-      // The label photo shows one side of the crayon: it covers the front half
-      // and is mirrored round the back.
-      const uv = label.geometry.attributes.uv;
-      for (let n = 0; n < uv.count; n++) uv.setX(n, (i + 0.03 + 0.94 * (1 - Math.abs(2 * uv.getX(n) - 1))) / COLORS.length);
-      spin.rotation.y = -Math.PI / 2; // the photographed side faces the viewer
+      part(0.2, 0.64, 1.9, 0, wax); // the cone
+      part(0.94, 0.94, 0.5, -1.9, wax); // a flat ridge where the cone meets the body
+      part(0.94, 0.94, 0.7, -19.4, wax); // flat end
+      // The label photo shows about a third of the way round a crayon, so it
+      // is wrapped round three times, one copy facing the viewer.
+      for (let copy = 0; copy < 3; copy++) {
+        const third = (Math.PI * 2) / 3;
+        const geometry = new THREE.CylinderGeometry(1, 1, 17, 8, 1, true, (copy - 0.5) * third, third);
+        const uv = geometry.attributes.uv;
+        for (let n = 0; n < uv.count; n++) uv.setX(n, (i + 0.03 + 0.94 * uv.getX(n)) / COLORS.length);
+        const label = new THREE.Mesh(geometry, paper);
+        label.position.y = -2.4 - 8.5;
+        spin.add(label);
+      }
 
       const group = new THREE.Group();
       group.add(spin);
@@ -415,7 +419,7 @@
       // Where this crayon wants its tip, and how it wants to lean.
       const raise = i === held ? 30 : i === hover ? 18 : 0;
       let target = slotOf(i, l, raise);
-      let tilt = i === hover && i !== held ? Math.sin(now / 70) * 0.07 : 0; // wiggle: pick me
+      let tilt = 0;
       let lean = TIP;
       let stiffness = 170;
       let damping = 13;
@@ -435,7 +439,6 @@
         crayon.x = target.x;
         crayon.y = target.y;
         crayon.vy = 0;
-        crayon.spin.rotation.y += dt * 2; // crayons roll as you draw
       } else {
         crayon.vx = (crayon.vx + (target.x - crayon.x) * stiffness * dt) * Math.exp(-damping * dt);
         crayon.vy = (crayon.vy + (target.y - crayon.y) * stiffness * dt) * Math.exp(-damping * dt);
