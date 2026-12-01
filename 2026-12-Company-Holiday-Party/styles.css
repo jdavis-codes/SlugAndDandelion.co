@@ -68,6 +68,8 @@ main {
 }
 
 .sleeve p:last-child { margin-bottom: 0; }
+.sleeve a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.sleeve a:hover { color: var(--ink); }
 
 /* ── Card ───────────────────────────────────────────────────────────────── */
 
