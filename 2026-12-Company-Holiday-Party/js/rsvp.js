@@ -131,7 +131,6 @@
     if (role) head.append(el("span", "timecard-role", role));
 
     const memo = el("div", "timecard-memo");
-    memo.append(el("span", "memo-label", "Message to the boss"));
     memo.append(el("span", "memo-text", rsvp.boss_message || "Nothing to report."));
 
     card.append(head, memo);
@@ -271,22 +270,32 @@
     if (!drag) return;
     if (!drag.moved) {
       if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
-      // Lift the card out of the rack: a loose copy follows the pointer.
+      // Lift the card out of the rack. Inside its pocket it is masked, so an
+      // exact copy (same slant, colour and message) follows the pointer,
+      // held at the spot where it was grabbed.
       drag.moved = true;
-      popOut(null);
-      const float = el("div", "timecard drag-card");
-      float.append(drag.card.querySelector(".timecard-head").cloneNode(true));
+      const box = drag.card.getBoundingClientRect();
+      const frame = drag.card.closest(".slot").frame;
+      const float = drag.card.cloneNode(true);
+      float.classList.remove("out");
+      float.classList.add("drag-card");
+      float.removeAttribute("tabindex");
       float.style.width = `${drag.card.offsetWidth}px`;
+      float.style.height = `${drag.card.offsetHeight}px`;
+      float.style.transform = `matrix(1, ${frame.slope}, ${frame.lean * frame.scale}, ${frame.scale}, 0, 0)`;
       float.style.setProperty("--u", `${rackEl.clientWidth / PHOTO_WIDTH}px`);
+      drag.grabX = drag.x - box.left;
+      drag.grabY = drag.y - box.top;
       document.body.append(float);
       drag.float = float;
+      popOut(null);
       drag.card.classList.add("lifted");
       document.body.classList.add("dragging");
       window.getSelection()?.removeAllRanges();
     }
     event.preventDefault();
-    drag.float.style.left = `${event.clientX}px`;
-    drag.float.style.top = `${event.clientY}px`;
+    drag.float.style.left = `${event.clientX - drag.grabX}px`;
+    drag.float.style.top = `${event.clientY - drag.grabY}px`;
     const li = slotAt(event.clientX, event.clientY);
     const free = li && (!li.querySelector(".timecard") || li.contains(drag.card)) ? li : null;
     if (free !== drag.over) {

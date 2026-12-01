@@ -252,7 +252,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
   position: relative;
   height: calc((1442 + var(--extra)) * var(--u));
   /* headroom for the top card to pop out into */
-  margin-top: calc(66 * var(--u));
+  margin-top: calc(92 * var(--u));
 }
 
 .rack-photo {
@@ -333,7 +333,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
   cursor: pointer;
 }
 
-.timecard.out { --lift: calc(-112 * var(--u)); }
+.timecard.out { --lift: calc(-136 * var(--u)); }
 
 /* Cards you filed can be dragged to another pocket. */
 .timecard.mine { border-top-color: #1f5fd6; cursor: grab; touch-action: none; }
@@ -346,14 +346,10 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .drag-card {
   position: fixed;
   z-index: 30;
-  top: 0;
-  left: 0;
-  height: calc(120 * var(--u));
-  margin: calc(-20 * var(--u)) 0 0 calc(-130 * var(--u));
+  transform-origin: 0 0;
   translate: none;
   transition: none;
   pointer-events: none;
-  cursor: grabbing;
   box-shadow: 0 10px 18px rgba(0, 0, 0, 0.4);
 }
 .timecard:focus-visible { outline: calc(2 * var(--u)) solid var(--ink); outline-offset: calc(-2 * var(--u)); }
@@ -371,23 +367,17 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .timecard-name { font-size: calc(12.5 * var(--u)); line-height: calc(15 * var(--u)); }
 .timecard-role { font-size: calc(8.5 * var(--u)); line-height: calc(10 * var(--u)); color: var(--ink-soft); }
 
-.timecard-memo { padding-top: calc(4 * var(--u)); border-top: calc(1.5 * var(--u)) solid var(--ink); }
-
-.memo-label {
-  display: block;
-  font-size: calc(7 * var(--u));
-  line-height: calc(9 * var(--u));
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
+.timecard-memo {
+  padding: calc(9 * var(--u)) calc(8 * var(--u)) 0;
+  border-top: calc(1.5 * var(--u)) solid var(--ink);
 }
 
 .memo-text {
   display: block;
-  max-height: calc(75 * var(--u));
+  max-height: calc(105 * var(--u)); /* seven lines: the longest message allowed */
   overflow: hidden;
-  font-size: calc(9.5 * var(--u));
-  line-height: calc(12.5 * var(--u));
+  font-size: calc(11.5 * var(--u));
+  line-height: calc(15 * var(--u));
   overflow-wrap: anywhere;
 }
 
