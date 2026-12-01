@@ -1,6 +1,38 @@
 (function () {
-  const RACK_SKEW = "8.8deg"; // matches .rack-inner in styles.css
-  const MIN_SLOTS = 8; // the rack never looks shorter than this
+  // Where each of the photo's 24 pockets sits, measured from assets/rack.webp
+  // (292px wide): [x offset, y of the slot's top edge, slant of the pocket's
+  // lip (dy/dx), vertical scale]. The photo is in perspective, so these drift
+  // from the top pocket to the bottom one.
+  const POCKETS = [[-8.242, 60.1048, 0.077, 1.0588],
+    [-7.396, 105.8354, 0.0893, 1.0515],
+    [-6.586, 151.3443, 0.1008, 1.0445],
+    [-5.815, 196.6305, 0.1117, 1.0376],
+    [-5.083, 241.6938, 0.1219, 1.0309],
+    [-4.387, 286.534, 0.1316, 1.0245],
+    [-3.731, 331.1513, 0.1408, 1.0182],
+    [-3.11, 375.5462, 0.1496, 1.0121],
+    [-2.53, 419.7194, 0.158, 1.0062],
+    [-1.985, 463.6718, 0.166, 1.0006],
+    [-1.48, 507.4045, 0.1738, 0.9951],
+    [-1.011, 550.9188, 0.1814, 0.9898],
+    [-0.582, 594.2162, 0.1888, 0.9847],
+    [-0.189, 637.2983, 0.1961, 0.9799],
+    [0.164, 680.1668, 0.2033, 0.9752],
+    [0.481, 722.8236, 0.2106, 0.9707],
+    [0.758, 765.2704, 0.2179, 0.9664],
+    [1.0, 807.5094, 0.2254, 0.9623],
+    [1.201, 849.5423, 0.233, 0.9585],
+    [1.367, 891.3713, 0.2409, 0.9548],
+    [1.493, 932.9982, 0.249, 0.9513],
+    [1.582, 974.4251, 0.2575, 0.948],
+    [1.632, 1015.6537, 0.2664, 0.9449],
+    [1.646, 1056.6859, 0.2758, 0.9421]];
+  const PHOTO_WIDTH = 292;
+  const LIP = 20.7; // how far below a slot's top edge the pocket's lip is
+  const LEAN = 0.13; // cards lean with the rack: sideways drift per unit of height
+  // Spare pockets (past 24 RSVPs) repeat the top pocket, stacked above it.
+  const SPARE = { top: 60.739, pitch: 47.646, drift: 0.017 };
+  const MIN_SLOTS = POCKETS.length; // the whole photo is always shown
 
   const form = document.getElementById("rsvp-form");
   const statusEl = document.getElementById("rsvp-status");
@@ -8,6 +40,9 @@
   const headcountEl = document.getElementById("headcount");
   const signatureEl = document.getElementById("signature");
   const button = form.querySelector("button");
+  const rackEl = document.querySelector(".rack-inner");
+  const photoEl = document.querySelector(".rack-photo");
+  const extrasEl = document.getElementById("rack-extras");
   const attendanceEl = document.querySelector(".attendance");
   const filedEl = document.getElementById("filed");
   const fields = form.elements;
@@ -21,6 +56,43 @@
     statusEl.classList.toggle("error", Boolean(isError));
   }
 
+  // CSS for shearing a flat box onto the photo at (x, y) source pixels.
+  function place(x, y, slope, lean, scale) {
+    return `translate(calc(${x} * var(--u)), calc(${y} * var(--u))) matrix(1, ${slope}, ${lean}, ${scale}, 0, 0)`;
+  }
+
+  // The geometry of row `row` (0 = top) when `spares` spare pockets sit above the photo.
+  function frameFor(row, spares) {
+    const down = spares * SPARE.pitch; // the photo starts this far down
+    if (row >= spares) {
+      const [x, y, slope, scale] = POCKETS[row - spares];
+      return { x: x - LEAN * scale * LIP, y: y + down, slope, scale, lean: LEAN };
+    }
+    const up = (spares - row) * SPARE.pitch;
+    const [x, y, slope, scale] = POCKETS[0];
+    return { x: x - LEAN * scale * LIP - up * SPARE.drift, y: y + down - up, slope, scale, lean: LEAN };
+  }
+
+  // Spare pockets and a moved-up top cap, drawn only past 24 RSVPs.
+  function drawSpares(spares) {
+    const [, , slope, scale] = POCKETS[0];
+    const down = spares * SPARE.pitch;
+    extrasEl.replaceChildren();
+    rackEl.style.setProperty("--extra", down);
+    photoEl.style.clipPath = spares
+      ? `polygon(0 calc(${SPARE.top} * var(--u)), 100% calc(${SPARE.top + slope * PHOTO_WIDTH} * var(--u)), 100% 100%, 0 100%)`
+      : "";
+    if (!spares) return;
+    for (let i = 1; i <= spares; i++) {
+      const tile = el("div", "rack-tile");
+      tile.style.transform = place(-i * SPARE.pitch * SPARE.drift, SPARE.top + down - i * SPARE.pitch, slope, 0, scale);
+      extrasEl.append(tile);
+    }
+    const cap = el("div", "rack-cap");
+    cap.style.transform = place(-spares * SPARE.pitch * SPARE.drift, SPARE.top - 75 * scale, slope, 0, scale);
+    extrasEl.append(cap);
+  }
+
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -29,8 +101,10 @@
   }
 
   // One rack pocket. With an RSVP it holds a time card; without, it stays empty.
-  function slot(number, rsvp, entering) {
+  function slot(number, rsvp, entering, frame) {
     const li = el("li", "slot");
+    li.frame = frame;
+    li.style.transform = place(frame.x, frame.y, frame.slope, frame.lean * frame.scale, frame.scale);
     const tab = el("span", "slot-number", String(number).padStart(2, "0"));
     tab.setAttribute("aria-hidden", "true");
     li.append(tab);
@@ -67,9 +141,14 @@
 
   // enteringIndex: the RSVP whose card is about to be filed by the animation.
   function renderList(rsvps, headcount, enteringIndex = -1) {
+    const rows = Math.max(MIN_SLOTS, rsvps.length);
+    const spares = rows - POCKETS.length;
+    popOut(null);
+    drawSpares(spares);
     listEl.replaceChildren();
-    rsvps.forEach((r, i) => listEl.append(slot(i + 1, r, i === enteringIndex)));
-    for (let i = rsvps.length; i < MIN_SLOTS; i++) listEl.append(slot(i + 1, null));
+    for (let i = 0; i < rows; i++) {
+      listEl.append(slot(i + 1, rsvps[i] || null, i === enteringIndex, frameFor(i, spares)));
+    }
     headcountEl.textContent = headcount ? `(${headcount})` : "";
   }
 
@@ -93,8 +172,6 @@
   // Run the pointer (or a finger) down the rack and each card juts straight up
   // out of its pocket in turn.
 
-  const rackEl = document.querySelector(".rack-inner");
-  const SLOPE = Math.tan((parseFloat(RACK_SKEW) * Math.PI) / 180);
   let popped = null;
   let lastPointerType = "mouse";
 
@@ -105,16 +182,24 @@
     if (popped) popped.classList.add("out");
   }
 
+  // Turn a distance on screen into the same distance inside a slot's sheared box.
+  function intoSlot(frame, dx, dy) {
+    const lean = frame.lean * frame.scale;
+    const det = frame.scale - lean * frame.slope;
+    return { x: (frame.scale * dx - lean * dy) / det, y: (dy - frame.slope * dx) / det };
+  }
+
   // Which pocket's card the pointer is over, going by rows so that a popped
   // card never blocks the way to the cards it covers.
   function cardAt(event) {
     const box = rackEl.getBoundingClientRect();
-    const u = rackEl.clientWidth / 276;
-    const x = event.clientX - box.left;
-    const y = event.clientY - box.top - x * SLOPE - 60 * u; // undo the skew; skip the top cap
-    const li = listEl.children[Math.floor((y + 13 * u) / (45 * u))];
-    const card = li && li.querySelector(".timecard");
-    if (card) return card;
+    const u = rackEl.clientWidth / PHOTO_WIDTH;
+    const x = (event.clientX - box.left) / u;
+    const y = (event.clientY - box.top) / u;
+    for (const li of listEl.children) {
+      const at = intoSlot(li.frame, x - li.frame.x, y - li.frame.y);
+      if (at.y >= -13 && at.y < 32) return at.x > 0 && at.x < PHOTO_WIDTH ? li.querySelector(".timecard") : null;
+    }
     // Above or below the rows: keep a popped card up while the pointer is on it.
     return popped && popped.contains(event.target) ? popped : null;
   }
@@ -180,15 +265,14 @@
     await wait(360);
 
     // The time card starts where the paper card is, as big as it and turned
-    // the same way. (The rack is skewed, so sideways travel also shifts things
-    // vertically; the scale grows from the card's centre.)
-    const u = rackEl.clientWidth / 276;
+    // the same way. (Its slot is sheared, so the distance is converted first;
+    // the scale grows from the card's centre.)
+    const u = rackEl.clientWidth / PHOTO_WIDTH;
     const rest = target.getBoundingClientRect();
     const grow = from.width / target.offsetWidth;
-    const dx = from.left - rest.left;
-    const dy = from.top - 24 - rest.top;
-    const tx = dx + ((grow - 1) * target.offsetWidth) / 2;
-    const ty = dy - dx * SLOPE + ((grow - 1) * target.offsetHeight) / 2;
+    const move = intoSlot(target.closest(".slot").frame, from.left - rest.left, from.top - 24 - rest.top);
+    const tx = move.x + ((grow - 1) * target.offsetWidth) / 2;
+    const ty = move.y + ((grow - 1) * target.offsetHeight) / 2;
     const pose = (x, y, turn, size) => `perspective(800px) translate3d(${x}px, ${y}px, 0) ${turn} scale(${size})`;
     target.style.transition = "none";
     target.style.transform = pose(tx, ty, "rotateX(42deg) rotateY(-30deg) rotateZ(-7deg)", grow);

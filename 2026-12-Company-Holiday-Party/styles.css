@@ -16,6 +16,8 @@ body {
   background: var(--desk);
   color: var(--ink);
   font: 16px/1.3 var(--type);
+  /* keeps Safari from re-weighting text while things animate nearby */
+  -webkit-font-smoothing: antialiased;
 }
 
 main {
@@ -222,9 +224,10 @@ button:disabled { opacity: 0.6; cursor: wait; }
 #rsvp-status.error { color: var(--error); }
 
 /* ── Time card rack ─────────────────────────────────────────────────────── */
-/* Cut from a product photo: a top cap, one pocket repeated per RSVP, and the
-   base. The slices were straightened so pockets stack cleanly; the skew below
-   puts the photo's perspective back. Sizes are in --u, one source pixel. */
+/* The rack is one product photo with 24 pockets. js/rsvp.js knows where each
+   pocket sits in it (position, slant and size) and lays a slot over each one.
+   Past 24 RSVPs, spare pockets are added above the photo. Sizes are in --u,
+   one pixel of the 292px-wide source photo. */
 
 .attendance { margin-top: 44px; }
 
@@ -243,25 +246,47 @@ button:disabled { opacity: 0.6; cursor: wait; }
 }
 
 .rack-inner {
-  --u: calc(100cqw / 276);
-  transform: skewY(8.8deg);
-  transform-origin: top left;
+  --u: calc(100cqw / 292);
+  --extra: 0; /* height of the spare pockets above the photo, in source px */
+  position: relative;
+  height: calc((1442 + var(--extra)) * var(--u));
   /* headroom for the top card to pop out into */
   margin-top: calc(66 * var(--u));
-  margin-bottom: calc(46 * var(--u));
+}
+
+.rack-photo {
+  position: absolute;
+  left: 0;
+  top: calc(var(--extra) * var(--u));
+  width: 100%;
+  height: calc(1442 * var(--u));
+  background: url("assets/rack.webp") center / 100% 100% no-repeat;
   filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.4));
 }
 
-.rack-top, .rack-base, .slot { background: center / 100% 100% no-repeat; }
-.rack-top { height: calc(60 * var(--u)); background-image: url("assets/rack-top.png"); }
-.rack-base { height: calc(323 * var(--u)); background-image: url("assets/rack-base.png"); }
+.rack-tile, .rack-cap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  transform-origin: 0 0;
+  background: center / 100% 100% no-repeat;
+}
+
+.rack-tile { height: calc(45 * var(--u)); background-image: url("assets/rack-tile.png"); }
+.rack-cap { height: calc(75 * var(--u)); background-image: url("assets/rack-cap.png"); }
 
 #guest-list { list-style: none; margin: 0; padding: 0; }
 
+/* Each slot is a flat 292 x 45 box that js/rsvp.js shears onto its pocket. */
 .slot {
-  position: relative;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
   height: calc(45 * var(--u));
-  background-image: url("assets/rack-slot.png");
+  transform-origin: 0 0;
+  pointer-events: none;
 }
 
 /* The mask that makes a card look like it is inside its pocket: everything
@@ -270,7 +295,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .well {
   position: absolute;
   inset: 0;
-  clip-path: polygon(-50% -20000%, 150% -20000%, 150% 8%, 81.2% 8%, 80.5% 46%, 30.8% 46%, 30% 1%, -50% 1%);
+  clip-path: polygon(-50% -20000%, 150% -20000%, 150% 46%, 29.1% 46%, 29.3% 1.1%, -50% 1.1%);
 }
 
 .slot-number {
@@ -291,8 +316,9 @@ button:disabled { opacity: 0.6; cursor: wait; }
   position: absolute;
   left: calc((17 + var(--nudge, 0)) * var(--u));
   top: calc(-13 * var(--u));
-  width: calc(218 * var(--u));
+  width: calc(206 * var(--u));
   height: calc(210 * var(--u));
+  pointer-events: auto;
   padding: calc(4 * var(--u)) calc(6 * var(--u)) 0;
   background: var(--card);
   border-top: calc(3 * var(--u)) solid #b9382f;
@@ -352,7 +378,6 @@ button:disabled { opacity: 0.6; cursor: wait; }
   margin: 0;
   overflow: hidden;
   pointer-events: none;
-  will-change: transform;
   transition:
     transform var(--fly, 700ms) cubic-bezier(0.16, 1, 0.3, 1),
     opacity 320ms ease-out;
