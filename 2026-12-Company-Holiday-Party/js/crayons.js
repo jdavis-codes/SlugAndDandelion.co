@@ -25,7 +25,7 @@
   const ui = document.getElementById("crayon-ui");
   const wall = document.getElementById("wall-scribbles");
   // The page scrolls inside body, and .page holds everything that scrolls.
-  const scroller = document.body;
+  const scroller = document.scrollingElement || document.documentElement;
   const pageEl = document.querySelector(".page");
   const pageHeight = () => pageEl.offsetHeight;
   const ctx = wall.getContext("2d");
@@ -804,7 +804,24 @@
     }
     // (The page's own height: the parked canvas must not count itself.)
     canvas.style.top = parked ? `${pageHeight() - window.innerHeight}px` : "0";
+    featherPage(parked);
   }
+
+  // iOS Safari shows the page on down behind its toolbar but cuts fixed
+  // things (an open box) off above it. So while a box is out, the page fades
+  // away over the bottom of the window, softly enough that it doesn't matter
+  // if the fade trails a scroll by a frame.
+  const FEATHER = 180;
+  function featherPage(parked) {
+    if (parked) {
+      pageEl.style.webkitMaskImage = pageEl.style.maskImage = "";
+      return;
+    }
+    const cut = window.innerHeight - pageEl.getBoundingClientRect().top;
+    const mask = `linear-gradient(to bottom, #000 0, #000 ${cut - FEATHER}px, transparent ${cut}px)`;
+    pageEl.style.webkitMaskImage = pageEl.style.maskImage = mask;
+  }
+  window.addEventListener("scroll", () => three && featherPage(isParked()), { passive: true });
 
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
