@@ -1,7 +1,4 @@
 :root {
-  /* The floor: a strip of skirting board and carpet only in the phone's chin,
-     the space under Safari's toolbar. Screens without one get no floor. */
-  --floor: env(safe-area-inset-bottom, 0px);
   --desk: #b2b7a8;
   --sleeve: #d8d2bd;
   --sleeve-edge: #c4bda6;
@@ -37,7 +34,7 @@ main {
      everyone. A wider screen just shows more wall either side. */
   max-width: 390px;
   margin: 0 auto;
-  padding: 28px 16px calc(72px + var(--floor));
+  padding: 28px 16px 72px;
 }
 
 .logo {
@@ -374,7 +371,10 @@ button:disabled { opacity: 0.6; cursor: wait; }
 
 /* Set outright, not through a variable: Safari doesn't always notice a
    changed variable on an element with its own layer. */
-.timecard.out, body.crayon-held .timecard.mine { translate: 0 calc(-136 * var(--u)); }
+/* Your own card also stands up while the crayons are out, ready to draw on. */
+.timecard.out,
+body.crayon-open .timecard.mine,
+body.crayon-held .timecard.mine { translate: 0 calc(-136 * var(--u)); }
 
 .doodle {
   position: absolute;
@@ -595,17 +595,4 @@ body.crayon-held { touch-action: none; user-select: none; -webkit-user-select: n
 body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
 @media (hover: hover) {
   body.crayon-held, body.crayon-held .timecard.mine { cursor: none; }
-}
-
-/* ── Floor ──────────────────────────────────────────────────────────────── */
-
-.floor {
-  position: fixed;
-  z-index: 0; /* behind the page, so it only shows in the chin below it */
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--floor);
-  background: #555 url("assets/floor.webp?v=__ASSET_VERSION__") left top / auto 64px repeat-x;
-  pointer-events: none;
 }
