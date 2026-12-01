@@ -153,7 +153,7 @@ One-time setup in the Cloudflare dashboard:
 
 1. **Storage & Databases → D1 → Create database** (any name, e.g. `slug-dandelion`).
 2. **Pages project → Settings → Bindings → Add → D1 database**, variable name `DB`, for both Production and Preview. Redeploy.
-3. Optional: add a secret `ADMIN_KEY` to read the hosts-only columns (fav color, birthday) at `/api/rsvp?key=YOUR_KEY`.
+3. Optional: add a secret `ADMIN_KEY` to read the hosts-only columns (email, phone, fav color, birthday) at `/api/rsvp?key=YOUR_KEY`.
 
 The table is created automatically on first request. Every row is tagged with `CURRENT_MONTH` from `build.sh`, so changing that variable gives the new party an empty guest list — no export or wipe step.
 

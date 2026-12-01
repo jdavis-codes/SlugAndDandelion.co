@@ -1,6 +1,6 @@
 // RSVP API on Cloudflare Pages Functions + D1.
 //   GET  /api/rsvp            → public guest list (name, position, dept, guests)
-//   GET  /api/rsvp?key=...    → every column, if key matches the ADMIN_KEY secret
+//   GET  /api/rsvp?key=...    → every column (email, phone, etc.), if key matches the ADMIN_KEY secret
 //   POST /api/rsvp            → add an RSVP
 // Needs a D1 database bound to the Pages project as `DB`.
 
@@ -8,7 +8,7 @@ import { PARTY } from "../_party.js";
 
 // Optional text fields: column name → max length. Add one here and it is
 // accepted by POST and added to the table automatically on the next request.
-const TEXT_FIELDS = { position: 40, dept: 40, fav_color: 30, birthday: 30, message: 280 };
+const TEXT_FIELDS = { position: 40, dept: 40, fav_color: 30, birthday: 30, email: 120, phone: 30, message: 280 };
 const PUBLIC_COLUMNS = "name, position, dept, guests";
 
 const MAX_PER_PARTY = 500;
@@ -93,6 +93,9 @@ export async function onRequestPost({ env, request }) {
     columns.push(column);
     values.push(value || null);
   }
+
+  const email = values[columns.indexOf("email")];
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) return json({ error: "That email doesn't look right." }, 400);
 
   const { n } = await d1.prepare("select count(*) as n from rsvps where party = ?").bind(PARTY).first();
   if (n >= MAX_PER_PARTY) return json({ error: "The guest list is full." }, 429);

@@ -85,6 +85,12 @@
       fields.name.focus();
       return;
     }
+    const email = fields.email.value.trim();
+    if (email && !/^\S+@\S+\.\S+$/.test(email)) {
+      setStatus("That email doesn't look right.", true);
+      fields.email.focus();
+      return;
+    }
     button.disabled = true;
     setStatus("Filing…");
     try {
@@ -98,6 +104,8 @@
           dept: fields.dept.value,
           fav_color: fields.fav_color.value,
           birthday: fields.birthday.value,
+          email: fields.email.value,
+          phone: fields.phone.value,
         }),
       });
       const data = await resp.json().catch(() => ({}));

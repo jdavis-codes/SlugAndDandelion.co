@@ -96,6 +96,7 @@ main {
 .f-dept { grid-column: span 9; }
 .f-color { grid-column: span 10; }
 .f-birthday { grid-column: span 10; }
+.f-wide { grid-column: 1 / -1; }
 
 .fields input {
   flex: 1;
