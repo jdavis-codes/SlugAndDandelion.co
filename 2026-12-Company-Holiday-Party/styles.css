@@ -338,6 +338,10 @@ button:disabled { opacity: 0.6; cursor: wait; }
 /* Cards you filed can be dragged to another pocket. */
 .timecard.mine { border-top-color: #1f5fd6; cursor: grab; touch-action: none; }
 .timecard.lifted { visibility: hidden; }
+.slot.target .slot-number { color: #ffd84d; }
+
+/* Dragging over the rack must never select text. */
+.rack, body.dragging { user-select: none; -webkit-user-select: none; }
 
 .drag-card {
   position: fixed;

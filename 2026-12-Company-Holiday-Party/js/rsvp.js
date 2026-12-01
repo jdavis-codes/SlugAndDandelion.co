@@ -281,12 +281,19 @@
       document.body.append(float);
       drag.float = float;
       drag.card.classList.add("lifted");
+      document.body.classList.add("dragging");
+      window.getSelection()?.removeAllRanges();
     }
     event.preventDefault();
     drag.float.style.left = `${event.clientX}px`;
     drag.float.style.top = `${event.clientY}px`;
     const li = slotAt(event.clientX, event.clientY);
-    drag.over = li && (!li.querySelector(".timecard") || li.contains(drag.card)) ? li : null;
+    const free = li && (!li.querySelector(".timecard") || li.contains(drag.card)) ? li : null;
+    if (free !== drag.over) {
+      if (drag.over) drag.over.classList.remove("target");
+      if (free) free.classList.add("target");
+      drag.over = free;
+    }
   }
 
   async function onDragEnd() {
@@ -299,6 +306,8 @@
     justDragged = true;
     setTimeout(() => (justDragged = false), 0);
     float.remove();
+    document.body.classList.remove("dragging");
+    if (over) over.classList.remove("target");
     const to = over ? Number(over.dataset.slot) : rsvp.slot;
     if (to === rsvp.slot) {
       card.classList.remove("lifted");
