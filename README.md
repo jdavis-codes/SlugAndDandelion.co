@@ -183,4 +183,4 @@ A box of crayons peeks out at the bottom of the page (`js/crayons.js`). Opening 
 
 ### Drawing history (2026-12)
 
-Every wall stroke, erase and removal, and every change to a card's scribble, is appended to the `scribble_log` table (`functions/_history.js`) with a timestamp. `/replay.html` plays it back: play/pause, speed, a scrubber, and an option to squash quiet stretches; card scribbles are shown in a side panel as they stood at each point. `/api/history` returns the raw log. The log only covers drawing done since it was added.
+Every wall stroke, erase and removal, and every change to a card's scribble, is appended to the `scribble_log` table (`functions/_history.js`) with a timestamp. `/back-office-tape.html` (unlinked, and it asks for the `ADMIN_KEY` secret) plays it back: play/pause, speed, a scrubber, and an option to squash quiet stretches; card scribbles are shown in a side panel as they stood at each point. `/api/history?key=…` returns the raw log, also only with `ADMIN_KEY`. The log only covers drawing done since it was added.

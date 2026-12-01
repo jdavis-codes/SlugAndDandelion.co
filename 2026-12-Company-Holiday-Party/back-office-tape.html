@@ -47,9 +47,22 @@
       const scrub = document.getElementById("scrub");
       const cardsEl = document.getElementById("cards");
 
+      // Hosts only: the history needs the site's ADMIN_KEY, asked for once
+      // and remembered in this browser.
+      const STORE = "sd-replay-key";
+      let key = "";
+      try { key = localStorage.getItem(STORE) || ""; } catch (err) {}
       let events = [];
       for (let after = 0; ; ) {
-        const data = await fetch(`/api/history?after=${after}`, { cache: "no-store" }).then((r) => r.json());
+        let resp = await fetch(`/api/history?after=${after}&key=${encodeURIComponent(key)}`, { cache: "no-store" });
+        if (resp.status === 403) {
+          key = prompt("Host key") || "";
+          try { localStorage.setItem(STORE, key); } catch (err) {}
+          if (!key) { clock.textContent = "hosts only"; return; }
+          continue;
+        }
+        const data = await resp.json();
+        if (!resp.ok) { clock.textContent = data.error || "unavailable"; return; }
         events = events.concat(data.events);
         if (!data.more || !data.events.length) break;
         after = data.events[data.events.length - 1].id;
