@@ -257,6 +257,13 @@
   let running = false;
   let last = 0;
   const boxState = { y: 0 };
+  // Opening the box: it starts shut and face-on, turns to the angled view,
+  // and the lid swings back. `view` is how it is being looked at right now.
+  const OPENING = 2600; // milliseconds: unhurried
+  const LID_SHUT = Math.PI / 2;
+  const LID_OPEN = -1.0;
+  const view = { tip: TIP, yaw: YAW, lid: LID_OPEN, opening: false };
+  let openedAt = 0;
 
   function pick(index) {
     held = index;
@@ -266,14 +273,12 @@
 
   function setOpen(next) {
     open = next;
+    openedAt = performance.now();
     document.body.classList.toggle("crayon-open", open);
     ui.hidden = !open;
     three.renderer.domElement.hidden = !open;
     if (!open) pick(-1);
-    // No entrance: the box and its crayons are simply there.
-    const l = layout();
-    boxState.y = l.rest;
-    three.crayons.forEach((crayon, i) => Object.assign(crayon, slotOf(i, l, 0), { vx: 0, vy: 0, tilt: 0, lean: TIP, yaw: YAW }));
+    boxState.y = layout().rest;
     if (open && !running) {
       running = true;
       last = performance.now();
@@ -305,16 +310,21 @@
     const gap = (width - 12) / (PER_ROW + 1);
     const radius = gap * 0.45;
     const height = width / 2.56; // the front panel photo's shape
+    const back = width / 1.74; // the back panel is taller: the lid closes down onto the front
     const depth = gap * 3;
-    const step = gap * 1.1; // the back tier stands this much higher
-    return { width, height, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.34 };
+    const step = gap * 0.6; // the back tier stands this much higher
+    return { width, height, back, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.34 };
   }
 
   // Where a point inside the box (x across, y up, z towards the viewer) is on screen.
   function project(x, y, z, l) {
-    const x1 = x * Math.cos(YAW) + z * Math.sin(YAW);
-    const z1 = -x * Math.sin(YAW) + z * Math.cos(YAW);
-    return { x: l.centre + x1, y: boxState.y + y * Math.cos(TIP) - z1 * Math.sin(TIP), z: y * Math.sin(TIP) + z1 * Math.cos(TIP) };
+    const x1 = x * Math.cos(view.yaw) + z * Math.sin(view.yaw);
+    const z1 = -x * Math.sin(view.yaw) + z * Math.cos(view.yaw);
+    return {
+      x: l.centre + x1,
+      y: boxState.y + y * Math.cos(view.tip) - z1 * Math.sin(view.tip),
+      z: y * Math.sin(view.tip) + z1 * Math.cos(view.tip),
+    };
   }
 
   // How far across the box column `column` is; compartments are 5, 6 and 5 wide.
@@ -336,6 +346,7 @@
 
   // What a point on screen is over: a crayon, ERASER, -1 for nothing or -2 for the box.
   function crayonAt(clientX, clientY) {
+    if (view.opening) return -1;
     const l = layout();
     const y = window.innerHeight - clientY;
     const sponge = eraserRest(l);
@@ -387,10 +398,11 @@
       texture.colorSpace = THREE.SRGBColorSpace;
       return texture;
     };
-    const [labels, front, back, white] = await Promise.all([
+    const [labels, front, back, lidStrip, white] = await Promise.all([
       photo("crayons.webp"),
       photo("crayon-box-front.webp"),
       photo("crayon-box-back.webp"),
+      photo("crayon-box-lid.webp"),
       photo("paper-card.webp"),
     ]);
 
@@ -420,10 +432,13 @@
       rightInside: panel(inside),
       tierDivider: panel(brown),
       dividers: [panel(brown), panel(brown)],
-      // The lid, flipped open: its top, the lip that tucks in, and the two corner ears.
+      // The lid: its top, the front lip that comes down to meet the front
+      // panel, and the two corner ears. White inside, printed outside.
       lidHinge,
       lidTop: panel(inside, lidHinge),
+      lidTopOutside: panel(yellow, lidHinge),
       lidLip: panel(inside, lidHinge),
+      lidLipOutside: panel(card(lidStrip, 0xffffff, THREE.FrontSide), lidHinge),
       lidEars: [panel(inside, lidHinge), panel(inside, lidHinge)],
     };
     scene.add(boxGroup);
@@ -489,9 +504,19 @@
     const height = window.innerHeight;
     const inHand = (i) => i === held && (stroke || (pointer.type === "mouse" && pointer.moved > 4));
     boxState.y = l.rest;
+    // Opening: turn from face-on to the angled view, then swing the lid back.
+    const progress = Math.min(1, (now - openedAt) / OPENING);
+    const smooth = (from, to) => {
+      const k = Math.min(1, Math.max(0, (progress - from) / (to - from)));
+      return k * k * (3 - 2 * k);
+    };
+    view.opening = progress < 1;
+    view.tip = 0.12 + (TIP - 0.12) * smooth(0, 0.6);
+    view.yaw = YAW * smooth(0, 0.6);
+    view.lid = LID_SHUT + (LID_OPEN - LID_SHUT) * smooth(0.3, 1);
     const b = three.box;
     b.group.position.set(l.centre, boxState.y, 0);
-    b.group.rotation.set(TIP, YAW, 0);
+    b.group.rotation.set(view.tip, view.yaw, 0);
     // Put a unit panel at (x, y, z), turned `turn` about the vertical, w wide and h tall.
     const place = (mesh, x, y, z, turn, w, h) => {
       mesh.position.set(x, y, z);
@@ -501,8 +526,8 @@
     const { width: w, height: h, depth: d } = l;
     place(b.front, 0, h / 2, d / 2, 0, w, h);
     place(b.frontInside, 0, h / 2, d / 2 - 0.6, 0, w, h);
-    place(b.back, 0, h / 2, -d / 2, Math.PI, w, h);
-    place(b.backInside, 0, h / 2, -d / 2 + 0.6, 0, w, h);
+    place(b.back, 0, l.back / 2, -d / 2, Math.PI, w, l.back);
+    place(b.backInside, 0, l.back / 2, -d / 2 + 0.6, 0, w, l.back);
     place(b.left, -w / 2, h / 2, 0, -Math.PI / 2, d, h);
     place(b.leftInside, -w / 2 + 0.6, h / 2, 0, Math.PI / 2, d, h);
     place(b.right, w / 2, h / 2, 0, Math.PI / 2, d, h);
@@ -511,21 +536,24 @@
     const tierHeight = h * 0.86 + l.step;
     place(b.tierDivider, 0, tierHeight / 2, 0, 0, w, tierHeight);
     [5.25, 11.75].forEach((column, n) => place(b.dividers[n], acrossOf(column - (n ? 0.5 : 0), l), (h * 0.94) / 2, 0, Math.PI / 2, d, h * 0.94));
-    // The lid is hinged along the top of the back and flipped open behind.
-    const lip = h * 0.3;
-    b.lidHinge.position.set(0, h, -d / 2);
-    b.lidHinge.rotation.x = -0.35;
-    place(b.lidTop, 0, d / 2, 0, 0, w, d);
-    place(b.lidLip, 0, d, lip / 2, 0, w, lip);
+    // The lid is hinged along the top of the back panel.
+    const lip = l.back - h;
+    b.lidHinge.position.set(0, l.back, -d / 2);
+    b.lidHinge.rotation.x = view.lid;
+    place(b.lidTop, 0, d / 2, 0.6, 0, w, d);
+    place(b.lidTopOutside, 0, d / 2, 0, Math.PI, w, d);
+    place(b.lidLip, 0, d - 0.6, lip / 2, 0, w, lip);
     b.lidLip.rotation.x = Math.PI / 2;
+    place(b.lidLipOutside, 0, d, lip / 2, 0, w, lip);
+    b.lidLipOutside.rotation.x = -Math.PI / 2;
     b.lidEars.forEach((ear, n) => place(ear, (n ? 1 : -1) * (w / 2), d / 2, lip / 2, Math.PI / 2, lip, d));
-    const top = project(0, h + d + lip, -d / 2, l).y;
-    ui.style.height = `${Math.round(Math.max(top, slotOf(PER_ROW, l, 0).y) + 24)}px`;
+    ui.style.height = `${Math.round(l.rest + (l.back + d) * Math.cos(TIP) + (d / 2 + lip) * Math.sin(TIP) + 30)}px`;
 
     // The eraser: on the rim, or flat under the pointer when it is in hand.
     const sponge = held === ERASER && inHand(ERASER) ? { x: pointer.x, y: height - pointer.y, z: 1500 } : eraserRest(l);
     b.eraser.position.set(sponge.x, sponge.y + (held === ERASER || hover === ERASER ? 6 : 0), sponge.z);
-    b.eraser.rotation.set(TIP, YAW, 0);
+    b.eraser.rotation.set(view.tip, view.yaw, 0);
+    b.eraser.visible = !view.opening; // it would poke through the closed lid
     b.eraser.scale.set(l.gap * 2.6, l.gap * 0.7, l.gap * 1.3);
 
     three.crayons.forEach((crayon, i) => {
@@ -533,8 +561,12 @@
       const raise = i === held ? 30 : i === hover ? 18 : 0;
       let target = slotOf(i, l, raise);
       let tilt = 0;
-      let lean = TIP;
-      let yaw = YAW;
+      let lean = view.tip;
+      let yaw = view.yaw;
+      if (view.opening) {
+        // Crayons ride along inside the box while it turns.
+        Object.assign(crayon, { x: target.x, y: target.y, vx: 0, vy: 0, tilt: 0, lean, yaw });
+      }
       let stiffness = 170;
       let damping = 13;
       if (inHand(i)) {
