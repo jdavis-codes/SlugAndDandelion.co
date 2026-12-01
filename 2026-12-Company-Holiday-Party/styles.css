@@ -591,3 +591,30 @@ body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
 @media (hover: hover) {
   body.crayon-held, body.crayon-held .timecard.mine { cursor: none; }
 }
+
+/* ── Sound ──────────────────────────────────────────────────────────────── */
+/* A small speaker in the corner of the screen mutes the sound effects. */
+
+#sound-toggle {
+  position: fixed;
+  z-index: 50;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(27, 29, 42, 0.12)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b1d2a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4z' fill='%231b1d2a'/%3E%3Cpath d='M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11'/%3E%3C/svg%3E")
+    center / 20px no-repeat;
+  cursor: pointer;
+}
+
+#sound-toggle.off {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b1d2a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4z' fill='%231b1d2a'/%3E%3Cpath d='M16.5 9.5l5 5M21.5 9.5l-5 5'/%3E%3C/svg%3E");
+  opacity: 0.6;
+}
+
+#sound-toggle:hover { background-color: rgba(27, 29, 42, 0.2); }
+#sound-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

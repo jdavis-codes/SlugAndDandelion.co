@@ -30,6 +30,8 @@
   let held = -1; // which crayon is in hand
   let hover = -1; // which one the pointer is over in the tray
   let stroke = null; // the line being drawn right now
+  let strokeSound = null; // its scratching or squeaking, while it lasts
+  let lastMove = 0;
   const pointer = { x: 0, y: 0, type: "mouse", moved: 0 };
 
   // ── Scribbles on the wall ──────────────────────────────────────────────────
@@ -159,6 +161,8 @@
       }
     }
     document.body.classList.add("scribbling");
+    strokeSound = window.SDSound ? window.SDSound.loop(stroke.erase ? "rub" : "scribble") : null;
+    lastMove = performance.now();
     event.preventDefault();
   });
 
@@ -235,7 +239,14 @@
   }
 
   document.addEventListener("pointermove", (event) => {
-    pointer.moved += Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y);
+    const step = Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y);
+    pointer.moved += step;
+    if (stroke && strokeSound) {
+      // Louder the faster it moves, as wax or sponge drags harder.
+      const now = performance.now();
+      strokeSound.level(step / Math.max(8, now - lastMove) / 0.9);
+      lastMove = now;
+    }
     pointer.x = event.clientX;
     pointer.y = event.clientY;
     pointer.type = event.pointerType;
@@ -261,6 +272,8 @@
   function endStroke() {
     if (!stroke) return;
     const done = stroke;
+    if (strokeSound) strokeSound.stop();
+    strokeSound = null;
     stroke = null;
     document.body.classList.remove("scribbling");
     const send = (method, body) =>
@@ -319,7 +332,20 @@
   let progress = 0;
   const view = { x: 0, y: 0, roll: HIDDEN_ROLL, tip: 0.12, yaw: 0, lid: LID_SHUT, opening: true };
 
+  const sfx = (name, options) => window.SDSound && window.SDSound.play(name, options);
+  // Sounds timed to the boxes opening and closing; cleared if that changes.
+  const timers = { crayons: [], sponge: [] };
+  function cue(which, plan) {
+    timers[which].forEach(clearTimeout);
+    timers[which] = plan.map(([ms, name, volume]) => setTimeout(() => sfx(name, { volume }), ms));
+  }
+
   function pick(index) {
+    if (index !== held) {
+      // A soft paper sound for the eraser pad, a waxy tick for a crayon.
+      if (index === ERASER || (index < 0 && held === ERASER)) sfx("pick");
+      else sfx("clack", { volume: index >= 0 ? 1 : 0.6 });
+    }
     held = index;
     document.body.classList.toggle("crayon-held", held >= 0);
     document.body.classList.toggle("eraser-held", held === ERASER);
@@ -334,6 +360,9 @@
 
   function setOpen(next) {
     open = next;
+    // The lid swings back late in the rise and lands (see RISE); closing, it
+    // shuts first.
+    cue("crayons", open ? [[2950, "flap", 1]] : [[450, "flap", 0.8]]);
     document.body.classList.toggle("crayon-open", open);
     if (!open) {
       ui.hidden = true;
@@ -354,6 +383,14 @@
 
   function setSpongeOpen(next) {
     spongeOpen = next;
+    // One thump per flap landing: the back, the two sides together, the front
+    // (see the flap timings in frame()); closing, the reverse.
+    cue(
+      "sponge",
+      spongeOpen
+        ? [[1770, "flap", 0.9], [2240, "flap", 1], [2650, "flap", 0.9]]
+        : [[650, "flap", 0.7], [1000, "flap", 0.8], [1250, "flap", 0.7]]
+    );
     document.body.classList.toggle("eraser-open", spongeOpen);
     if (!spongeOpen) {
       eraserUi.hidden = true;

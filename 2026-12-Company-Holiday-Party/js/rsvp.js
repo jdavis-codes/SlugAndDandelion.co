@@ -270,7 +270,7 @@
     const bySlot = new Map(rsvps.map((r) => [r.slot, r]));
     const rows = Math.max(MIN_SLOTS, ...bySlot.keys());
     const spares = rows - POCKETS.length;
-    popOut(null);
+    popOut(null, true);
     drawSpares(spares);
     listEl.replaceChildren();
     for (let i = 0; i < rows; i++) {
@@ -303,11 +303,19 @@
   let popped = null;
   let lastPointerType = "mouse";
 
-  function popOut(card) {
+  const sfx = (name, options) => window.SDSound && window.SDSound.play(name, options);
+
+  function popOut(card, quiet) {
     if (card === popped) return;
-    if (popped) popped.classList.remove("out");
+    if (popped) {
+      popped.classList.remove("out");
+      if (!quiet) sfx("slide", { volume: 0.35 });
+    }
     popped = card && !card.classList.contains("pre") ? card : null;
-    if (popped) popped.classList.add("out");
+    if (popped) {
+      popped.classList.add("out");
+      sfx("pop", { volume: 0.5 });
+    }
   }
 
   // Turn a distance on screen into the same distance inside a slot's sheared box.
@@ -450,6 +458,7 @@
       // exact copy (same slant, colour and message) follows the pointer,
       // held at the spot where it was grabbed.
       drag.moved = true;
+      sfx("pick");
       const box = drag.card.getBoundingClientRect();
       const frame = drag.card.closest(".slot").frame;
       const float = drag.card.cloneNode(true);
@@ -465,7 +474,7 @@
       drag.grabY = drag.y - box.top;
       document.body.append(float);
       drag.float = float;
-      popOut(null);
+      popOut(null, true);
       drag.card.classList.add("lifted");
       document.body.classList.add("dragging");
       window.getSelection()?.removeAllRanges();
@@ -529,6 +538,7 @@
 
   // Slide a card down into its pocket from just above it.
   function dropIn(card) {
+    if (card) sfx("slide");
     if (!card || reducedMotion()) return;
     const u = rackEl.clientWidth / PHOTO_WIDTH;
     card.style.transition = "none";
@@ -608,6 +618,7 @@
     await wait(760);
 
     // Slide down into the pocket, behind its front.
+    sfx("slide");
     target.style.transition = "transform 700ms cubic-bezier(0.16, 1, 0.3, 1)";
     target.style.transform = pose(0, 0, "rotateX(0deg) rotateY(0deg) rotateZ(0deg)", 1);
     await wait(730);
@@ -696,6 +707,7 @@
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.error || "Something went wrong.");
       if (data.id && data.key) rememberCard(data.id, data.key);
+      sfx("punch"); // the time clock stamps it
       await fileCard(data);
     } catch (err) {
       setStatus(err.message || "Something went wrong. Try again?", true);
