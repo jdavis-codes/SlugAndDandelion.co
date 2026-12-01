@@ -17,13 +17,32 @@
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     }
-    if (ctx.state === "suspended") ctx.resume();
+    // iOS can suspend or "interrupt" it (a call, the lock screen): wake it.
+    if (ctx.state !== "running") ctx.resume();
     return ctx;
   }
-  // Unlock audio on the first touch or click (iOS needs it started in one).
-  const unlock = () => audio();
-  window.addEventListener("pointerdown", unlock, { capture: true });
-  window.addEventListener("keydown", unlock, { capture: true });
+  // Unlock audio on a tap or click. iOS only counts the end of a tap (or the
+  // click after it), and wants a sound actually started inside that handler,
+  // so a silent one is played. It also mutes web audio with the ringer
+  // switch unless the page says it plays media, which it does here.
+  let unlocked = false;
+  const unlock = () => {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = "playback";
+    } catch (err) {}
+    const c = audio();
+    if (!c) return;
+    if (c.state !== "running") c.resume();
+    if (unlocked) return;
+    const blip = c.createBufferSource();
+    blip.buffer = c.createBuffer(1, 1, c.sampleRate);
+    blip.connect(c.destination);
+    blip.start(0);
+    unlocked = true;
+  };
+  for (const type of ["pointerdown", "touchend", "click", "keydown"]) {
+    window.addEventListener(type, unlock, { capture: true, passive: true });
+  }
 
   // A burst of filtered noise: the basis of every paper and wax sound.
   function hiss(at, { length, type = "bandpass", from, to = from, q = 1, gain }) {
