@@ -505,7 +505,7 @@ body.crayon-open #crayon-box { translate: 0 60px; }
   cursor: pointer;
 }
 
-#crayon-ui[hidden] { display: none; }
+#crayon-ui[hidden], #crayon-scene[hidden] { display: none; }
 
 #crayon-wash {
   position: absolute;

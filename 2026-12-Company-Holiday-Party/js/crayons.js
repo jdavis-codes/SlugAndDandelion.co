@@ -1,6 +1,6 @@
 // The secret box of crayons.
-// A box peeks out at the bottom of the page. Open it and the box spins up from
-// the bottom of the screen with two rows of crayons in it; pick one and
+// A box peeks out at the bottom of the page. Open it and a box of crayons
+// sits at the bottom of the screen, two tiers of them; pick one and
 // scribble on the wall (kept in this browser) or on your own time card (saved,
 // so everyone sees it). Box and crayons are three.js models wrapped in photos
 // of the real things.
@@ -184,18 +184,19 @@
   });
 
   // ── The box and its crayons (three.js) ────────────────────────────────────
-  // The scene is measured in screen pixels, y up. The box sits at the bottom
-  // of the screen, tipped towards the viewer so you can see into it; crayons
-  // stand in two tiers inside. A crayon's position is where its tip is.
+  // The scene is measured in screen pixels, y up, with no perspective. The box
+  // sits at the bottom of the screen, seen from above and a little to one side
+  // so you can look into it; crayons stand in two tiers inside. A crayon's
+  // position is where its tip is.
 
-  const TIP = 0.42; // how far the box is tipped towards the viewer (radians)
-  const LENGTH = 19.45; // a crayon's length, in radii
+  const TIP = 0.62; // how far the box is tipped towards the viewer (radians)
+  const YAW = 0.3; // and how far it is turned to the side
+  const LENGTH = 19.75; // a crayon's length, in radii
 
   let three = null; // { renderer, scene, camera, crayons, box } once loaded
   let running = false;
   let last = 0;
-  let openedAt = 0;
-  const boxState = { y: -400, vy: 0, spin: 0 };
+  const boxState = { y: 0 };
 
   function pick(index) {
     held = index;
@@ -204,12 +205,15 @@
 
   function setOpen(next) {
     open = next;
-    openedAt = performance.now();
-    if (open) boxState.spin = -Math.PI * 2; // one showy turn on the way up
     document.body.classList.toggle("crayon-open", open);
     ui.hidden = !open;
+    three.renderer.domElement.hidden = !open;
     if (!open) pick(-1);
-    if (three && !running) {
+    // No entrance: the box and its crayons are simply there.
+    const l = layout();
+    boxState.y = l.rest;
+    three.crayons.forEach((crayon, i) => Object.assign(crayon, slotOf(i, l, 0), { vx: 0, vy: 0, tilt: 0, lean: TIP, yaw: YAW }));
+    if (open && !running) {
       running = true;
       last = performance.now();
       requestAnimationFrame(frame);
@@ -235,39 +239,56 @@
 
   // The box's size for this screen, and where things sit inside it.
   function layout() {
-    const width = Math.min(window.innerWidth - 12, 470);
-    const gap = (width - 12) / (PER_ROW + 0.5);
+    const width = Math.min(window.innerWidth - 28, 460);
+    // Sixteen crayons a row in three compartments (5, 6, 5) with dividers between.
+    const gap = (width - 12) / (PER_ROW + 1);
     const radius = gap * 0.45;
     const height = width / 2.56; // the front panel photo's shape
-    const depth = gap * 2.2;
+    const depth = gap * 3;
     const step = gap * 1.1; // the back tier stands this much higher
-    return { width, height, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.36 };
+    return { width, height, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.34 };
   }
+
+  // Where a point inside the box (x across, y up, z towards the viewer) is on screen.
+  function project(x, y, z, l) {
+    const x1 = x * Math.cos(YAW) + z * Math.sin(YAW);
+    const z1 = -x * Math.sin(YAW) + z * Math.cos(YAW);
+    return { x: l.centre + x1, y: boxState.y + y * Math.cos(TIP) - z1 * Math.sin(TIP), z: y * Math.sin(TIP) + z1 * Math.cos(TIP) };
+  }
+
+  // How far across the box column `column` is; compartments are 5, 6 and 5 wide.
+  const acrossOf = (column, l) => -l.width / 2 + 6 + l.gap * (column + (column < 5 ? 0 : column < 11 ? 0.5 : 1));
 
   // Where crayon i's tip is on screen when it stands in the box, `raise` pixels up.
   function slotOf(i, l, raise) {
     const back = i >= PER_ROW;
-    const x = -l.width / 2 + 6 + l.gap * ((i % PER_ROW) + 0.5 + (back ? 0.5 : 0));
-    const y = 4 + LENGTH * l.radius + (back ? l.step : 0) + raise;
-    const z = back ? -l.depth / 4 : l.depth / 4;
-    return {
-      x: l.centre + x,
-      y: boxState.y + y * Math.cos(TIP) - z * Math.sin(TIP),
-      z: y * Math.sin(TIP) + z * Math.cos(TIP),
-    };
+    return project(
+      acrossOf((i % PER_ROW) + 0.5, l),
+      4 + LENGTH * l.radius + (back ? l.step : 0) + raise,
+      back ? -l.depth / 4 : l.depth / 4,
+      l
+    );
   }
 
   // Which crayon a point on screen is over (-1: none, -2: the box itself).
   function crayonAt(clientX, clientY) {
     const l = layout();
     const y = window.innerHeight - clientY;
-    const frontEdge = boxState.y + l.height * Math.cos(TIP) - (l.depth / 2) * Math.sin(TIP);
-    if (y < frontEdge) return Math.abs(clientX - l.centre) < l.width / 2 ? -2 : -1;
-    const frontTip = slotOf(0, l, 0).y;
-    const back = y > frontTip + l.step * 0.45;
-    const column = Math.floor((clientX - l.centre + l.width / 2 - 6) / l.gap - (back ? 0.5 : 0));
-    if (column < 0 || column >= PER_ROW) return -1;
-    return column + (back ? PER_ROW : 0);
+    let best = -1;
+    let nearest = l.gap * 0.9;
+    for (let i = 0; i < COLORS.length; i++) {
+      const tip = slotOf(i, l, 0);
+      // Aim for the cone and the top of the label, where the crayon shows.
+      const distance = Math.hypot((clientX - tip.x) * 1.6, y - (tip.y - l.radius * 2));
+      // The front tier hides the lower part of the back one, so it wins ties.
+      if (distance < nearest - (i < PER_ROW ? 0 : 2)) {
+        nearest = distance;
+        best = i;
+      }
+    }
+    if (best >= 0) return best;
+    const rim = project(0, l.height, l.depth / 2, l);
+    return y < rim.y + 8 && Math.abs(clientX - rim.x) < l.width / 2 ? -2 : -1;
   }
 
   ui.addEventListener("pointermove", (event) => {
@@ -300,36 +321,44 @@
       texture.colorSpace = THREE.SRGBColorSpace;
       return texture;
     };
-    const [labels, front, back] = await Promise.all([
+    const [labels, front, back, white] = await Promise.all([
       photo("crayons.webp"),
       photo("crayon-box-front.webp"),
       photo("crayon-box-back.webp"),
+      photo("paper-card.webp"),
     ]);
 
     // The box: unit panels, sized every frame by frame() so it fits the screen.
+    // Printed card outside, white paper inside, brown card dividers.
     const boxGroup = new THREE.Group();
-    const card = (map, color) => new THREE.MeshStandardMaterial({ map, color, roughness: 0.9, side: map ? THREE.FrontSide : THREE.DoubleSide });
-    const cream = card(null, 0xefe6cf);
-    const yellow = card(null, 0xf2ae14);
-    const panel = (material) => {
+    const card = (map, color, side) => new THREE.MeshStandardMaterial({ map, color, roughness: 0.9, side });
+    const inside = card(white, 0xfffdf6, THREE.DoubleSide);
+    const yellow = card(null, 0xf2ae14, THREE.FrontSide);
+    const brown = card(null, 0x8d7558, THREE.DoubleSide);
+    const panel = (material, parent = boxGroup) => {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
-      boxGroup.add(mesh);
+      parent.add(mesh);
       return mesh;
     };
     const lidHinge = new THREE.Group();
     boxGroup.add(lidHinge);
-    const lid = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), cream);
-    lidHinge.add(lid);
     const boxParts = {
       group: boxGroup,
-      front: panel(card(front)),
-      frontInside: panel(cream),
-      back: panel(card(back)),
-      backInside: panel(cream),
+      front: panel(card(front, 0xffffff, THREE.FrontSide)),
+      frontInside: panel(inside),
+      back: panel(card(back, 0xffffff, THREE.FrontSide)),
+      backInside: panel(inside),
       left: panel(yellow),
+      leftInside: panel(inside),
       right: panel(yellow),
+      rightInside: panel(inside),
+      tierDivider: panel(brown),
+      dividers: [panel(brown), panel(brown)],
+      // The lid, flipped open: its top, the lip that tucks in, and the two corner ears.
       lidHinge,
-      lid,
+      lidTop: panel(inside, lidHinge),
+      lidLip: panel(inside, lidHinge),
+      lidEars: [panel(inside, lidHinge), panel(inside, lidHinge)],
     };
     scene.add(boxGroup);
 
@@ -346,9 +375,9 @@
         spin.add(mesh);
         return mesh;
       };
-      part(0.2, 0.84, 1.45, 0, wax); // the cone: about as tall as it is wide
-      part(0.94, 0.94, 0.3, -1.45, wax); // a slight lip where the cone meets the body
-      part(0.94, 0.94, 0.7, -18.75, wax); // flat end
+      part(0.2, 0.84, 1.75, 0, wax); // the cone
+      part(0.94, 0.94, 0.3, -1.75, wax); // a slight lip where the cone meets the body
+      part(0.94, 0.94, 0.7, -19.05, wax); // flat end
       // The label photo shows about a third of the way round a crayon, so it
       // is wrapped round three times, one copy facing the viewer.
       for (let copy = 0; copy < 3; copy++) {
@@ -357,14 +386,14 @@
         const uv = geometry.attributes.uv;
         for (let n = 0; n < uv.count; n++) uv.setX(n, (i + 0.03 + 0.94 * uv.getX(n)) / COLORS.length);
         const label = new THREE.Mesh(geometry, paper);
-        label.position.y = -1.75 - 8.5;
+        label.position.y = -2.05 - 8.5;
         spin.add(label);
       }
 
       const group = new THREE.Group();
       group.add(spin);
       scene.add(group);
-      return { group, spin, x: window.innerWidth / 2, y: -100, vx: 0, vy: 0, tilt: 0, lean: TIP };
+      return { group, spin, x: 0, y: 0, z: 0, vx: 0, vy: 0, tilt: 0, lean: TIP, yaw: YAW };
     });
 
     const resize = () => {
@@ -385,50 +414,54 @@
     const l = layout();
     const height = window.innerHeight;
     const inHand = (i) => i === held && (stroke || (pointer.type === "mouse" && pointer.moved > 4));
-    let moving = open;
-
-    // The box springs up from below the screen, turning once as it comes.
-    const boxTarget = open ? l.rest : -l.height * 2.2;
-    boxState.vy = (boxState.vy + (boxTarget - boxState.y) * 150 * dt) * Math.exp(-12 * dt);
-    boxState.y += boxState.vy * dt;
-    boxState.spin *= Math.exp(-5.5 * dt);
-    if (Math.abs(boxState.y - boxTarget) > 0.5) moving = true;
-
+    boxState.y = l.rest;
     const b = three.box;
     b.group.position.set(l.centre, boxState.y, 0);
-    b.group.rotation.set(TIP, boxState.spin, 0);
+    b.group.rotation.set(TIP, YAW, 0);
+    // Put a unit panel at (x, y, z), turned `turn` about the vertical, w wide and h tall.
     const place = (mesh, x, y, z, turn, w, h) => {
       mesh.position.set(x, y, z);
-      mesh.rotation.y = turn;
+      mesh.rotation.set(0, turn, 0);
       mesh.scale.set(w, h, 1);
     };
-    place(b.front, 0, l.height / 2, l.depth / 2, 0, l.width, l.height);
-    place(b.frontInside, 0, l.height / 2, l.depth / 2 - 0.5, 0, l.width, l.height);
-    place(b.back, 0, l.height / 2, -l.depth / 2, Math.PI, l.width, l.height);
-    place(b.backInside, 0, l.height / 2, -l.depth / 2 + 0.5, 0, l.width, l.height);
-    place(b.left, -l.width / 2, l.height / 2, 0, Math.PI / 2, l.depth, l.height);
-    place(b.right, l.width / 2, l.height / 2, 0, Math.PI / 2, l.depth, l.height);
-    // The lid is flipped open behind the crayons.
-    b.lidHinge.position.set(0, l.height, -l.depth / 2);
-    b.lidHinge.rotation.x = -0.75;
-    place(b.lid, 0, l.height * 0.21, 0, 0, l.width, l.height * 0.42);
-    ui.style.height = `${Math.round(slotOf(PER_ROW, l, 0).y - boxState.y + l.rest + 44)}px`;
+    const { width: w, height: h, depth: d } = l;
+    place(b.front, 0, h / 2, d / 2, 0, w, h);
+    place(b.frontInside, 0, h / 2, d / 2 - 0.6, 0, w, h);
+    place(b.back, 0, h / 2, -d / 2, Math.PI, w, h);
+    place(b.backInside, 0, h / 2, -d / 2 + 0.6, 0, w, h);
+    place(b.left, -w / 2, h / 2, 0, -Math.PI / 2, d, h);
+    place(b.leftInside, -w / 2 + 0.6, h / 2, 0, Math.PI / 2, d, h);
+    place(b.right, w / 2, h / 2, 0, Math.PI / 2, d, h);
+    place(b.rightInside, w / 2 - 0.6, h / 2, 0, Math.PI / 2, d, h);
+    // Dividers: one between the tiers, two splitting the box into compartments.
+    const tierHeight = h * 0.86 + l.step;
+    place(b.tierDivider, 0, tierHeight / 2, 0, 0, w, tierHeight);
+    [5.25, 11.75].forEach((column, n) => place(b.dividers[n], acrossOf(column - (n ? 0.5 : 0), l), (h * 0.94) / 2, 0, Math.PI / 2, d, h * 0.94));
+    // The lid is hinged along the top of the back and flipped open behind.
+    const lip = h * 0.3;
+    b.lidHinge.position.set(0, h, -d / 2);
+    b.lidHinge.rotation.x = -0.35;
+    place(b.lidTop, 0, d / 2, 0, 0, w, d);
+    place(b.lidLip, 0, d, lip / 2, 0, w, lip);
+    b.lidLip.rotation.x = Math.PI / 2;
+    b.lidEars.forEach((ear, n) => place(ear, (n ? 1 : -1) * (w / 2), d / 2, lip / 2, Math.PI / 2, lip, d));
+    const top = project(0, h + d + lip, -d / 2, l).y;
+    ui.style.height = `${Math.round(Math.max(top, slotOf(PER_ROW, l, 0).y) + 24)}px`;
 
-    const settled = open && now - openedAt > 480; // crayons wait for the box to land
     three.crayons.forEach((crayon, i) => {
       // Where this crayon wants its tip, and how it wants to lean.
       const raise = i === held ? 30 : i === hover ? 18 : 0;
       let target = slotOf(i, l, raise);
       let tilt = 0;
       let lean = TIP;
+      let yaw = YAW;
       let stiffness = 170;
       let damping = 13;
-      if (!settled || now - openedAt < 480 + (i % PER_ROW) * 22 + (i >= PER_ROW ? 180 : 0)) {
-        target = { x: target.x, y: -60, z: target.z }; // put away, below the screen
-      } else if (inHand(i)) {
+      if (inHand(i)) {
         target = { x: pointer.x, y: height - pointer.y, z: 1500 };
         tilt = 0.6;
         lean = -0.45;
+        yaw = 0;
         stiffness = 900;
         damping = 40;
       }
@@ -450,15 +483,15 @@
       const ease = 1 - Math.exp(-12 * dt);
       crayon.tilt += (tilt + swing - crayon.tilt) * ease;
       crayon.lean += (lean - crayon.lean) * ease;
+      crayon.yaw += (yaw - crayon.yaw) * ease;
 
       crayon.group.position.set(crayon.x, crayon.y, target.z);
-      crayon.group.rotation.set(crayon.lean, 0, crayon.tilt);
+      crayon.group.rotation.set(crayon.lean, crayon.yaw, crayon.tilt);
       crayon.group.scale.setScalar(l.radius);
-      if (Math.abs(crayon.y - target.y) > 0.5 || Math.abs(crayon.vy) > 2) moving = true;
     });
 
     three.renderer.render(three.scene, three.camera);
-    if (moving || Math.abs(boxState.spin) > 0.01) requestAnimationFrame(frame);
+    if (open) requestAnimationFrame(frame);
     else running = false;
   }
 })();
