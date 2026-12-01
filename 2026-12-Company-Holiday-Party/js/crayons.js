@@ -918,7 +918,8 @@
       return k * k * (3 - 2 * k);
     };
     // On big screens the box comes out as much bigger as the crayon box does.
-    const big = Math.max(1, l.width / 362);
+    // (On desktop half as big again, so it holds its own beside the crayons.)
+    const big = Math.max(1, l.width / 362) * (window.innerWidth >= 760 ? 1.5 : 1);
     const S = { ...SPONGE, width: SPONGE.width * big, height: SPONGE.height * big, depth: SPONGE.depth * big };
     const rise = ease(0, 0.4);
     const hiddenRoll = S.roll;
@@ -981,7 +982,7 @@
     const { Vector3, Euler } = three.THREE;
     // In hand on a big screen the pad is drawn 2.5 times its size (and rubs
     // that much wider); in the box it matches the box.
-    const padWant = held === ERASER && big > 1 ? 2.5 : big;
+    const padWant = held === ERASER && big > 1 ? Math.max(2.5, big) : big;
     padSize += (padWant - padSize) * (1 - Math.exp(-10 * dt));
     const [padW, padH, padD] = SPONGE.pad.map((n) => n * padSize);
     const GRIP = 15 * padSize; // how far in from the corner it is held
