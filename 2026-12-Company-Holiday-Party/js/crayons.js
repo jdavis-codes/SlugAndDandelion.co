@@ -1,15 +1,19 @@
 // The secret box of crayons.
-// A box peeks out at the bottom of the page. Open it and sixteen crayons stand
-// up along the bottom of the screen; pick one and scribble on the wall (kept
-// in this browser) or on your own time card (saved, so everyone sees it).
-// The crayons are three.js models wrapped in photos of real crayon labels.
+// A box peeks out at the bottom of the page. Open it and the box spins up from
+// the bottom of the screen with two rows of crayons in it; pick one and
+// scribble on the wall (kept in this browser) or on your own time card (saved,
+// so everyone sees it). Box and crayons are three.js models wrapped in photos
+// of the real things.
 (function () {
-  // The 1993 "Name the New Colors" crayons, #1 to #16, in the order they sit
-  // in assets/crayons.webp.
+  // Thirty-two crayons from the 96 box, in the order they sit in
+  // assets/crayons.webp: the first sixteen are the front row, the rest the back.
   const COLORS = [
-    "#17806d", "#1fcecb", "#dd4492", "#fc89ac", "#ffbd88", "#deaa88", "#87a96b", "#a8e4a0",
-    "#9d81ba", "#dbd7d2", "#2b6cc4", "#45cea2", "#e3256b", "#cda4de", "#ef98aa", "#1ca9c9",
+    "#232323", "#95918c", "#f4f4f0", "#a5694f", "#ee204d", "#ff5349", "#ffa343", "#ffcf48",
+    "#fcd975", "#ffff66", "#f0e891", "#c5e384", "#1cac78", "#158078", "#80daeb", "#1dacd6",
+    "#1f75fe", "#1974d2", "#1a4876", "#7366bd", "#926eae", "#7851a9", "#8e4585", "#e6a8d7",
+    "#f664af", "#ffaacc", "#fc6c85", "#ff1dce", "#ff6e4a", "#ffa474", "#ceff1d", "#76ff7a",
   ];
+  const PER_ROW = 16;
   const VERSION = new URL(document.currentScript.src).searchParams.get("v");
   const asset = (path) => new URL(`assets/${path}${VERSION ? `?v=${VERSION}` : ""}`, document.baseURI).href;
 
@@ -179,13 +183,19 @@
     }
   });
 
-  // ── The crayons themselves (three.js) ─────────────────────────────────────
-  // The scene is measured in screen pixels, y up, so a crayon's position is
-  // just where its tip is on screen.
+  // ── The box and its crayons (three.js) ────────────────────────────────────
+  // The scene is measured in screen pixels, y up. The box sits at the bottom
+  // of the screen, tipped towards the viewer so you can see into it; crayons
+  // stand in two tiers inside. A crayon's position is where its tip is.
 
-  let three = null; // { THREE, renderer, scene, camera, crayons } once loaded
+  const TIP = 0.42; // how far the box is tipped towards the viewer (radians)
+  const LENGTH = 20.55; // a crayon's length, in radii
+
+  let three = null; // { renderer, scene, camera, crayons, box } once loaded
   let running = false;
   let last = 0;
+  let openedAt = 0;
+  const boxState = { y: -400, vy: 0, spin: 0 };
 
   function pick(index) {
     held = index;
@@ -194,6 +204,8 @@
 
   function setOpen(next) {
     open = next;
+    openedAt = performance.now();
+    if (open) boxState.spin = -Math.PI * 2; // one showy turn on the way up
     document.body.classList.toggle("crayon-open", open);
     ui.hidden = !open;
     if (!open) pick(-1);
@@ -217,31 +229,56 @@
     }
     setOpen(!open);
   });
-  document.getElementById("crayon-close").addEventListener("click", () => setOpen(false));
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && open) setOpen(false);
   });
 
-  // Where the tray's crayons stand: to the right of the little box.
-  function tray() {
-    const width = window.innerWidth;
-    const gap = Math.min(34, (width - 84) / COLORS.length);
-    return { gap, left: Math.max(76, (width - gap * COLORS.length) / 2), radius: gap * 0.44 };
+  // The box's size for this screen, and where things sit inside it.
+  function layout() {
+    const width = Math.min(window.innerWidth - 12, 470);
+    const gap = (width - 12) / (PER_ROW + 0.5);
+    const radius = gap * 0.45;
+    const height = width / 2.56; // the front panel photo's shape
+    const depth = gap * 2.2;
+    const step = gap * 1.1; // the back tier stands this much higher
+    return { width, height, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.36 };
   }
-  function trayIndex(clientX) {
-    const { gap, left } = tray();
-    const index = Math.floor((clientX - left) / gap);
-    return index >= 0 && index < COLORS.length ? index : -1;
+
+  // Where crayon i's tip is on screen when it stands in the box, `raise` pixels up.
+  function slotOf(i, l, raise) {
+    const back = i >= PER_ROW;
+    const x = -l.width / 2 + 6 + l.gap * ((i % PER_ROW) + 0.5 + (back ? 0.5 : 0));
+    const y = 4 + LENGTH * l.radius + (back ? l.step : 0) + raise;
+    const z = back ? -l.depth / 4 : l.depth / 4;
+    return {
+      x: l.centre + x,
+      y: boxState.y + y * Math.cos(TIP) - z * Math.sin(TIP),
+      z: y * Math.sin(TIP) + z * Math.cos(TIP),
+    };
+  }
+
+  // Which crayon a point on screen is over (-1: none, -2: the box itself).
+  function crayonAt(clientX, clientY) {
+    const l = layout();
+    const y = window.innerHeight - clientY;
+    const frontEdge = boxState.y + l.height * Math.cos(TIP) - (l.depth / 2) * Math.sin(TIP);
+    if (y < frontEdge) return Math.abs(clientX - l.centre) < l.width / 2 ? -2 : -1;
+    const frontTip = slotOf(0, l, 0).y;
+    const back = y > frontTip + l.step * 0.45;
+    const column = Math.floor((clientX - l.centre + l.width / 2 - 6) / l.gap - (back ? 0.5 : 0));
+    if (column < 0 || column >= PER_ROW) return -1;
+    return column + (back ? PER_ROW : 0);
   }
 
   ui.addEventListener("pointermove", (event) => {
-    hover = event.pointerType === "mouse" ? trayIndex(event.clientX) : -1;
+    hover = event.pointerType === "mouse" ? crayonAt(event.clientX, event.clientY) : -1;
   });
   ui.addEventListener("pointerleave", () => (hover = -1));
   ui.addEventListener("click", (event) => {
     if (event.target !== ui) return;
-    const index = trayIndex(event.clientX);
-    if (index >= 0) pick(index === held ? -1 : index); // click it again to put it back
+    const index = crayonAt(event.clientX, event.clientY);
+    if (index === -2) setOpen(false); // click the box to put everything away
+    else if (index >= 0) pick(index === held ? -1 : index); // click a crayon again to put it back
   });
 
   async function build() {
@@ -255,19 +292,56 @@
     const sun = new THREE.DirectionalLight(0xffffff, 2.2);
     sun.position.set(-0.5, 0.6, 1);
     scene.add(sun);
-    const camera = new THREE.OrthographicCamera(0, 1, 1, 0, -2000, 2000);
+    const camera = new THREE.OrthographicCamera(0, 1, 1, 0, -3000, 3000);
 
-    const labels = await new THREE.TextureLoader().loadAsync(asset("crayons.webp"));
-    labels.colorSpace = THREE.SRGBColorSpace;
+    const loader = new THREE.TextureLoader();
+    const photo = async (name) => {
+      const texture = await loader.loadAsync(asset(name));
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
+    };
+    const [labels, front, back] = await Promise.all([
+      photo("crayons.webp"),
+      photo("crayon-box-front.webp"),
+      photo("crayon-box-back.webp"),
+    ]);
+
+    // The box: unit panels, sized every frame by frame() so it fits the screen.
+    const boxGroup = new THREE.Group();
+    const card = (map, color) => new THREE.MeshStandardMaterial({ map, color, roughness: 0.9, side: map ? THREE.FrontSide : THREE.DoubleSide });
+    const cream = card(null, 0xefe6cf);
+    const yellow = card(null, 0xf2ae14);
+    const panel = (material) => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+      boxGroup.add(mesh);
+      return mesh;
+    };
+    const lidHinge = new THREE.Group();
+    boxGroup.add(lidHinge);
+    const lid = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), cream);
+    lidHinge.add(lid);
+    const boxParts = {
+      group: boxGroup,
+      front: panel(card(front)),
+      frontInside: panel(cream),
+      back: panel(card(back)),
+      backInside: panel(cream),
+      left: panel(yellow),
+      right: panel(yellow),
+      lidHinge,
+      lid,
+    };
+    scene.add(boxGroup);
+
     const paper = new THREE.MeshStandardMaterial({ map: labels, roughness: 0.85 });
 
     // One crayon, built with its tip at the origin and its body hanging down,
     // one unit = its radius.
     const crayons = COLORS.map((color, i) => {
-      const wax = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.8), roughness: 0.45 });
+      const wax = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.85), roughness: 0.45 });
       const spin = new THREE.Group();
       const part = (top, bottom, length, y, material) => {
-        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, length, 24), material);
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, length, 20), material);
         mesh.position.y = y - length / 2;
         spin.add(mesh);
         return mesh;
@@ -280,13 +354,13 @@
       // The label photo shows one side of the crayon: it covers the front half
       // and is mirrored round the back.
       const uv = label.geometry.attributes.uv;
-      for (let n = 0; n < uv.count; n++) uv.setX(n, (i + 0.02 + 0.96 * (1 - Math.abs(2 * uv.getX(n) - 1))) / COLORS.length);
+      for (let n = 0; n < uv.count; n++) uv.setX(n, (i + 0.03 + 0.94 * (1 - Math.abs(2 * uv.getX(n) - 1))) / COLORS.length);
       spin.rotation.y = -Math.PI / 2; // the photographed side faces the viewer
 
       const group = new THREE.Group();
       group.add(spin);
       scene.add(group);
-      return { group, spin, x: 0, y: -60, vx: 0, vy: 0, tilt: 0, lean: 0, born: 0 };
+      return { group, spin, x: window.innerWidth / 2, y: -100, vx: 0, vy: 0, tilt: 0, lean: TIP };
     });
 
     const resize = () => {
@@ -298,53 +372,73 @@
     };
     window.addEventListener("resize", resize);
     resize();
-    return { renderer, scene, camera, crayons };
+    return { renderer, scene, camera, crayons, box: boxParts };
   }
 
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    const { gap, left, radius } = tray();
+    const l = layout();
     const height = window.innerHeight;
     const inHand = (i) => i === held && (stroke || (pointer.type === "mouse" && pointer.moved > 4));
     let moving = open;
 
+    // The box springs up from below the screen, turning once as it comes.
+    const boxTarget = open ? l.rest : -l.height * 2.2;
+    boxState.vy = (boxState.vy + (boxTarget - boxState.y) * 150 * dt) * Math.exp(-12 * dt);
+    boxState.y += boxState.vy * dt;
+    boxState.spin *= Math.exp(-5.5 * dt);
+    if (Math.abs(boxState.y - boxTarget) > 0.5) moving = true;
+
+    const b = three.box;
+    b.group.position.set(l.centre, boxState.y, 0);
+    b.group.rotation.set(TIP, boxState.spin, 0);
+    const place = (mesh, x, y, z, turn, w, h) => {
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = turn;
+      mesh.scale.set(w, h, 1);
+    };
+    place(b.front, 0, l.height / 2, l.depth / 2, 0, l.width, l.height);
+    place(b.frontInside, 0, l.height / 2, l.depth / 2 - 0.5, 0, l.width, l.height);
+    place(b.back, 0, l.height / 2, -l.depth / 2, Math.PI, l.width, l.height);
+    place(b.backInside, 0, l.height / 2, -l.depth / 2 + 0.5, 0, l.width, l.height);
+    place(b.left, -l.width / 2, l.height / 2, 0, Math.PI / 2, l.depth, l.height);
+    place(b.right, l.width / 2, l.height / 2, 0, Math.PI / 2, l.depth, l.height);
+    // The lid is flipped open behind the crayons.
+    b.lidHinge.position.set(0, l.height, -l.depth / 2);
+    b.lidHinge.rotation.x = -0.75;
+    place(b.lid, 0, l.height * 0.21, 0, 0, l.width, l.height * 0.42);
+    ui.style.height = `${Math.round(slotOf(PER_ROW, l, 0).y - boxState.y + l.rest + 44)}px`;
+
+    const settled = open && now - openedAt > 480; // crayons wait for the box to land
     three.crayons.forEach((crayon, i) => {
       // Where this crayon wants its tip, and how it wants to lean.
-      let x = left + (i + 0.5) * gap;
-      let y = -70; // put away, below the screen
-      let tilt = 0;
-      let lean = 0;
-      let z = 0;
+      const raise = i === held ? 30 : i === hover ? 18 : 0;
+      let target = slotOf(i, l, raise);
+      let tilt = i === hover && i !== held ? Math.sin(now / 70) * 0.07 : 0; // wiggle: pick me
+      let lean = TIP;
       let stiffness = 170;
       let damping = 13;
-      if (open) {
-        y = i === held ? 94 : i === hover ? 82 : 58;
-        if (i === hover && i !== held) tilt = Math.sin(now / 70) * 0.07; // wiggle: pick me
-        if (inHand(i)) {
-          x = pointer.x;
-          y = height - pointer.y;
-          tilt = 0.6;
-          lean = -0.45;
-          z = 400;
-          stiffness = 900;
-          damping = 40;
-        }
+      if (!settled || now - openedAt < 480 + (i % PER_ROW) * 22 + (i >= PER_ROW ? 180 : 0)) {
+        target = { x: target.x, y: -60, z: target.z }; // put away, below the screen
+      } else if (inHand(i)) {
+        target = { x: pointer.x, y: height - pointer.y, z: 1500 };
+        tilt = 0.6;
+        lean = -0.45;
+        stiffness = 900;
+        damping = 40;
       }
-      if (open && !crayon.born) crayon.born = now + i * 28; // pop up one after another
-      if (!open) crayon.born = 0;
-      if (open && now < crayon.born) y = -70;
 
       if (stroke && i === held) {
         // While drawing the tip must be exactly on the line.
-        crayon.vx = (x - crayon.x) / dt;
-        crayon.x = x;
-        crayon.y = y;
+        crayon.vx = (target.x - crayon.x) / dt;
+        crayon.x = target.x;
+        crayon.y = target.y;
         crayon.vy = 0;
         crayon.spin.rotation.y += dt * 2; // crayons roll as you draw
       } else {
-        crayon.vx = (crayon.vx + (x - crayon.x) * stiffness * dt) * Math.exp(-damping * dt);
-        crayon.vy = (crayon.vy + (y - crayon.y) * stiffness * dt) * Math.exp(-damping * dt);
+        crayon.vx = (crayon.vx + (target.x - crayon.x) * stiffness * dt) * Math.exp(-damping * dt);
+        crayon.vy = (crayon.vy + (target.y - crayon.y) * stiffness * dt) * Math.exp(-damping * dt);
         crayon.x += crayon.vx * dt;
         crayon.y += crayon.vy * dt;
       }
@@ -354,14 +448,14 @@
       crayon.tilt += (tilt + swing - crayon.tilt) * ease;
       crayon.lean += (lean - crayon.lean) * ease;
 
-      crayon.group.position.set(crayon.x, crayon.y, z);
+      crayon.group.position.set(crayon.x, crayon.y, target.z);
       crayon.group.rotation.set(crayon.lean, 0, crayon.tilt);
-      crayon.group.scale.setScalar(radius);
-      if (Math.abs(crayon.y - y) > 0.5 || Math.abs(crayon.vy) > 2) moving = true;
+      crayon.group.scale.setScalar(l.radius);
+      if (Math.abs(crayon.y - target.y) > 0.5 || Math.abs(crayon.vy) > 2) moving = true;
     });
 
     three.renderer.render(three.scene, three.camera);
-    if (moving) requestAnimationFrame(frame);
+    if (moving || Math.abs(boxState.spin) > 0.01) requestAnimationFrame(frame);
     else running = false;
   }
 })();

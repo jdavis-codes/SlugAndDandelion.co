@@ -175,4 +175,4 @@ The paper surfaces and the wall are photographs from Unsplash (free under the Un
 
 ### Crayons (2026-12)
 
-A box of crayons peeks out at the bottom of the page (`js/crayons.js`). Opening it loads three.js (vendored in `assets/vendor/`, MIT) and stands sixteen crayons along the bottom of the screen; with one in hand you can scribble on the wall (kept in that browser's local storage) and on your own card (saved to the `doodle` column, so everyone sees it). `assets/crayons.webp` and `assets/crayon-box.webp` are cut from photos supplied for the site.
+A box of crayons peeks out at the bottom of the page (`js/crayons.js`). Opening it loads three.js (vendored in `assets/vendor/`, MIT) and brings up a 3D box holding 32 crayons at the bottom of the screen; with one in hand you can scribble on the wall (kept in that browser's local storage) and on your own card (saved to the `doodle` column, so everyone sees it). `assets/crayons.webp` (the labels) and `assets/crayon-box*.webp` (the box panels) are cut from photos supplied for the site.
