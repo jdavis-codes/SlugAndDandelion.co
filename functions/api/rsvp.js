@@ -5,9 +5,6 @@
 //                               Returns its id, pocket and a private edit key.
 //   PATCH /api/rsvp           → change your own card  { id, key, slot?, doodle? }
 //                               slot moves it; doodle is its crayon scribble.
-//                               Anyone may rub scribbles off any card with the
-//                               magic eraser: { id, erase } where erase is the
-//                               card's doodle with parts rubbed away.
 // Needs a D1 database bound to the Pages project as `DB`.
 
 import { PARTY } from "../_party.js";
@@ -164,23 +161,6 @@ export async function onRequestPatch({ env, request }) {
   }
 
   const id = Number(body?.id);
-  if (body?.erase !== undefined) {
-    // The magic eraser needs no key, but it can only take strokes away.
-    const card = Number.isInteger(id)
-      ? await d1.prepare("select doodle from rsvps where id = ? and party = ?").bind(id, PARTY).first()
-      : null;
-    if (!card) return json({ error: "No such card." }, 404);
-    const left = cleanDoodle(body.erase);
-    if (left === null) return json({ error: "That isn't erasing." }, 400);
-    // Every stroke left must be a piece of one that was there: same colour,
-    // and its points an unbroken run of that stroke's points.
-    const before = JSON.parse(card.doodle || "[]").map((stroke) => ({ c: stroke.c, run: `,${stroke.p.join(",")},` }));
-    const isPiece = (stroke) => before.some((old) => old.c === stroke.c && old.run.includes(`,${stroke.p.join(",")},`));
-    if (!JSON.parse(left).every(isPiece)) return json({ error: "That isn't erasing." }, 400);
-    await d1.prepare("update rsvps set doodle = ? where id = ?").bind(left, id).run();
-    return json({ ok: true });
-  }
-
   const key = String(body?.key ?? "");
   if (!Number.isInteger(id) || !key) return json({ error: "That isn't your card." }, 403);
   const mine = await d1

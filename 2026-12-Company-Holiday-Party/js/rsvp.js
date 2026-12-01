@@ -150,15 +150,6 @@
       return x >= 0 && x <= 197 && y >= 0 && y <= 207 ? { x, y } : null;
     },
     paint: paintDoodle,
-    // The magic eraser: anyone may take strokes off any card.
-    async erase(card) {
-      const { id, strokes } = card.rsvp;
-      await fetch("/api/rsvp", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, erase: strokes }),
-      }).catch(() => {});
-    },
     async save(card) {
       const { id, strokes } = card.rsvp;
       await fetch("/api/rsvp", {

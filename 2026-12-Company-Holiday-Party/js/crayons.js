@@ -3,7 +3,7 @@
 // sits at the bottom of the screen, two tiers of them; pick one and
 // scribble on the wall or on your own time card. Both are saved, so everyone
 // sees them. In the opposite corner hides a box of magic erasers; the pad
-// rubs out anybody's scribbles, wherever it passes. Box and crayons are three.js models wrapped in photos of the
+// rubs out scribbles wherever it passes: anyone's on the wall, only your own on cards. Box and crayons are three.js models wrapped in photos of the
 // real things.
 (function () {
   // Thirty-two crayons from the 96 box, in the order they sit in
@@ -242,7 +242,8 @@
       queueWall({ t: y - RUB, b: y + RUB });
     }
 
-    const card = document.elementFromPoint(clientX, clientY)?.closest(".timecard");
+    // On cards, only your own: other people's are theirs (the hosts tidy up).
+    const card = document.elementFromPoint(clientX, clientY)?.closest(".timecard.mine");
     const at = card && window.SDRack.point(card, clientX, clientY);
     if (at) {
       const strokes = card.rsvp.strokes;
@@ -312,7 +313,7 @@
           .then((data) => pieces.forEach((s, i) => (s.id = data.ids[i])))
           .catch(loadWall);
       }
-      for (const card of done.cards) window.SDRack.erase(card);
+      for (const card of done.cards) window.SDRack.save(card);
     } else if (done.card) {
       const card = done.card;
       delete done.card; // only colour and points are saved
