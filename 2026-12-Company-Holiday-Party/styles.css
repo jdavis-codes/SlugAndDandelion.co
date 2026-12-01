@@ -279,6 +279,56 @@ button:disabled { opacity: 0.6; cursor: wait; }
   white-space: nowrap;
 }
 
+/* A freshly filed card waits just above its pocket, then drops in. */
+.timecard { transition: transform 450ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms ease-out; }
+.timecard.pre {
+  transform: translateY(calc(-46 * var(--u))) rotate(var(--tilt, 0deg));
+  opacity: 0;
+}
+
 .timecard span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .timecard-name { font-size: calc(12.5 * var(--u)); line-height: calc(15 * var(--u)); }
 .timecard-role { font-size: calc(8.5 * var(--u)); line-height: calc(10 * var(--u)); color: var(--ink-soft); }
+
+/* ── Filing animation ───────────────────────────────────────────────────── */
+/* On RSVP a copy of the paper card tips back in 3D and flies into its pocket
+   (js/rsvp.js sets the transforms); then the rack rises to the top. */
+
+.card[hidden] { display: none; }
+
+.card-ghost {
+  position: fixed;
+  z-index: 10;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: top left;
+  clip-path: inset(0 0 0 0);
+  will-change: transform, clip-path;
+  transition:
+    transform var(--fly, 700ms) cubic-bezier(0.16, 1, 0.3, 1),
+    clip-path var(--fly, 700ms) cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 160ms ease-out;
+}
+
+/* Overshoots past the top and settles: the firm bounce. */
+.attendance.rising { transition: transform 800ms cubic-bezier(0.3, 1.55, 0.5, 1); }
+
+#filed { margin: -6px 0 18px; color: var(--sleeve); text-align: center; }
+
+.text-button {
+  display: block;
+  width: auto;
+  margin: 6px auto 0;
+  padding: 2px 0 0;
+  border: 0;
+  border-bottom: 2px solid currentColor;
+  background: none;
+  color: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.text-button:hover { background: none; color: #fff; }
+.text-button:focus-visible { outline-color: currentColor; }
