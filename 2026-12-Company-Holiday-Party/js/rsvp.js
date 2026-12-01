@@ -1,4 +1,5 @@
 (function () {
+  const RACK_SKEW = "8.8deg"; // matches .rack-inner in styles.css
   const MIN_SLOTS = 8; // the rack never looks shorter than this
 
   const form = document.getElementById("rsvp-form");
@@ -121,18 +122,18 @@
 
     // Lift off: tip back in 3D.
     ghost.style.setProperty("--fly", "450ms");
-    ghost.style.transform = "perspective(900px) translate3d(0, -24px, 0) rotateX(48deg) rotateZ(-5deg) scale(0.86)";
+    ghost.style.transform = "perspective(900px) translate3d(0, -24px, 0) rotateX(48deg) rotateZ(-5deg) skewY(0deg) scale(0.86)";
     await wait(420);
 
-    // Fly to just above the pocket, shrinking to time card size and
-    // levelling out at the rack's angle.
+    // Fly to just above the pocket, shrinking to time card size and taking
+    // on the rack's slant: sides upright, top edge sloping like the pockets.
     const to = target.getBoundingClientRect();
     const scale = to.width / from.width;
     const keep = to.height / scale;
     ghost.style.setProperty("--fly", "750ms");
     ghost.style.transform =
       `perspective(900px) translate3d(${to.left - from.left}px, ${to.top - from.top}px, 0) ` +
-      `rotateX(0deg) rotateZ(8.8deg) scale(${scale})`;
+      `rotateX(0deg) rotateZ(0deg) skewY(${RACK_SKEW}) scale(${scale})`;
     ghost.style.clipPath = `inset(0 0 ${Math.max(0, from.height - keep)}px 0)`;
     await wait(700);
 
@@ -226,10 +227,27 @@
     }
   });
 
-  document.getElementById("file-another").addEventListener("click", () => {
+  // "File another card": a fresh card slides in from the top of the screen
+  // while the rack makes room below it.
+  document.getElementById("file-another").addEventListener("click", async () => {
+    const animate = !reducedMotion();
+    const rackBefore = attendanceEl.getBoundingClientRect().top;
     filedEl.hidden = true;
     form.hidden = false;
-    form.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+    window.scrollTo({ top: form.getBoundingClientRect().top + window.scrollY - 12, behavior: "instant" });
+    if (animate) {
+      const rackAfter = attendanceEl.getBoundingClientRect().top;
+      form.style.transform = `translateY(${-form.getBoundingClientRect().bottom - 20}px)`;
+      attendanceEl.style.transform = `translateY(${rackBefore - rackAfter}px)`;
+      await nextFrame();
+      form.classList.add("sliding");
+      attendanceEl.classList.add("sliding");
+      form.style.transform = "";
+      attendanceEl.style.transform = "";
+      await wait(750);
+      form.classList.remove("sliding");
+      attendanceEl.classList.remove("sliding");
+    }
     fields.name.focus({ preventScroll: true });
   });
 

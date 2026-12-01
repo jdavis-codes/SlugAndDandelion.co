@@ -314,6 +314,9 @@ button:disabled { opacity: 0.6; cursor: wait; }
 /* Overshoots past the top and settles: the firm bounce. */
 .attendance.rising { transition: transform 800ms cubic-bezier(0.3, 1.55, 0.5, 1); }
 
+/* "File another card": the new card and the rack glide into place. */
+.card.sliding, .attendance.sliding { transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1); }
+
 #filed { margin: -6px 0 18px; color: var(--sleeve); text-align: center; }
 
 .text-button {
