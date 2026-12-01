@@ -361,7 +361,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
   border-top: calc(3 * var(--u)) solid #b9382f;
   box-shadow: 0 0 calc(3 * var(--u)) rgba(0, 0, 0, 0.5);
   /* Popping out slides the card along its slot's own slanted axis. */
-  translate: 0 var(--lift, 0px);
+  translate: 0 0;
   transition: translate 900ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out;
   /* Its own small layer, so Safari keeps drawing its text while it moves. */
   will-change: translate;
@@ -369,7 +369,9 @@ button:disabled { opacity: 0.6; cursor: wait; }
   cursor: pointer;
 }
 
-.timecard.out, body.crayon-held .timecard.mine { --lift: calc(-136 * var(--u)); }
+/* Set outright, not through a variable: Safari doesn't always notice a
+   changed variable on an element with its own layer. */
+.timecard.out, body.crayon-held .timecard.mine { translate: 0 calc(-136 * var(--u)); }
 
 .doodle {
   position: absolute;

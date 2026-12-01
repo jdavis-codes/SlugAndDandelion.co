@@ -234,8 +234,15 @@
     card.rsvp = rsvp;
     if (!Array.isArray(rsvp.strokes)) rsvp.strokes = parseDoodle(rsvp.doodle);
     paintDoodle(card);
-    card.addEventListener("focus", () => popOut(card));
-    card.addEventListener("blur", () => popOut(null));
+    // Keyboard users pop a card by tabbing to it. A tap also focuses the
+    // card, but taps pop cards through the rack's click handler, so focus
+    // from a tap must not pop it too (the click would then knock it back).
+    card.addEventListener("focus", () => {
+      if (card.matches(":focus-visible")) popOut(card);
+    });
+    card.addEventListener("blur", () => {
+      if (popped === card && card.matches(".out") && !card.matches(":hover")) popOut(null);
+    });
 
     // The card goes behind a copy of the pocket's front, cut from the rack
     // photo, so whatever part of it is in the pocket is hidden. (Safari will
