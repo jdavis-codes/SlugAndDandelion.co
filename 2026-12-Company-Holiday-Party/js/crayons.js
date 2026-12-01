@@ -358,8 +358,32 @@
     requestAnimationFrame(frame);
   }
 
+  // Opening the crayons brings your own card into view, just above the box,
+  // so there is something to draw on straight away.
+  function showMyCard() {
+    const card = document.querySelector(".timecard.mine");
+    if (!card) return;
+    const slot = card.closest(".slot").getBoundingClientRect();
+    const boxTop = window.innerHeight - openHeight();
+    const lip = slot.top + slot.height * 0.5; // the pocket's mouth, where the card shows down to
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollBy({ top: lip - (boxTop - 12), behavior: still ? "auto" : "smooth" });
+  }
+
+  // How tall the crayon box stands at the bottom of the screen once open
+  // (the same sum frame() uses to size its click area).
+  function openHeight() {
+    const l = layout();
+    const was = { ...view };
+    Object.assign(view, { x: l.centre, y: l.rest, roll: 0, tip: TIP, yaw: YAW });
+    const height = slotOf(PER_ROW, l, 0).y + (l.depth + (l.back - l.height)) * 0.75 + 20;
+    Object.assign(view, was);
+    return height;
+  }
+
   function setOpen(next) {
     open = next;
+    if (open) showMyCard();
     // The lid swings back late in the rise and lands (see RISE); closing, it
     // shuts first.
     cue("crayons", open ? [[2950, "flap", 1]] : [[450, "flap", 0.8]]);
