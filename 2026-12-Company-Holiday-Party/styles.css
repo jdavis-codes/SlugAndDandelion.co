@@ -11,6 +11,8 @@
 
 * { box-sizing: border-box; }
 
+html { overflow-x: clip; } /* nothing may widen the page on phones */
+
 body {
   position: relative; /* so the crayon box's click area can sit at the page's bottom corner */
   margin: 0;
@@ -306,10 +308,18 @@ button:disabled { opacity: 0.6; cursor: wait; }
   inset: 0;
 }
 
+/* Exactly as big as the part of a card that can be in the pocket (a card is
+   about 4.5 pockets tall), and cropped to that box, so nothing reaches past
+   the page: iOS zooms the whole page out to fit anything that does. */
 .pocket-front {
   position: absolute;
-  inset: 0;
-  clip-path: polygon(-50% 1.1%, 30.9% 1.1%, 30.7% 46%, 150% 46%, 150% 520%, -50% 520%);
+  left: 0;
+  top: 0;
+  width: 80%; /* the card is 17–223 of the pocket's 292 */
+  height: 520%;
+  overflow: hidden;
+  /* Below the lip, which steps down at the number tab. */
+  clip-path: polygon(0 0.21%, 38.6% 0.21%, 38.4% 8.85%, 100% 8.85%, 100% 100%, 0 100%);
   pointer-events: none;
 }
 
@@ -353,6 +363,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
   /* Popping out slides the card along its slot's own slanted axis. */
   translate: 0 var(--lift, 0px);
   transition: translate 900ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out;
+  /* Its own small layer, so Safari keeps drawing its text while it moves. */
+  will-change: translate;
   color: var(--ink);
   cursor: pointer;
 }
