@@ -769,10 +769,9 @@
       yaw,
       roll,
     };
-    // In hand, the pad is held near its top left corner (15px in each way),
-    // right where it
-    // rubs, and scrubbing swings it back and forth about that corner. The
-    // pose below is of that corner; the pad's middle is worked out from it.
+    // In hand, the pad is held near its top left corner (15px in each way)
+    // and scrubbing swings it back and forth about that grip. The pose below
+    // is of the grip; the pad's middle is worked out from it.
     const { Vector3, Euler } = three.THREE;
     const [padW, padH, padD] = S.pad;
     const GRIP = 15; // how far in from the corner it is held
