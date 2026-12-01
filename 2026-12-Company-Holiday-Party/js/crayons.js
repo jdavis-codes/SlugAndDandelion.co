@@ -256,14 +256,17 @@
   let three = null; // { renderer, scene, camera, crayons, box } once loaded
   let running = false;
   let last = 0;
-  const boxState = { y: 0 };
-  // Opening the box: it starts shut and face-on, turns to the angled view,
-  // and the lid swings back. `view` is how it is being looked at right now.
-  const OPENING = 2600; // milliseconds: unhurried
+  // The same box is its own hiding place: shut, tilted and sunk below the
+  // bottom of the page so only a corner shows. Clicking that corner brings it
+  // up to the bottom of the screen, turns it to the angled view and swings
+  // the lid back. `progress` runs 0 (hidden) to 1 (open); `view` is the pose.
+  const RISE = 3400; // milliseconds to come up and open: unhurried
+  const SINK = 1500; // and to go back
   const LID_SHUT = Math.PI / 2;
   const LID_OPEN = -1.0;
-  const view = { tip: TIP, yaw: YAW, lid: LID_OPEN, opening: false };
-  let openedAt = 0;
+  const HIDDEN_ROLL = 0.35;
+  let progress = 0;
+  const view = { x: 0, y: 0, roll: HIDDEN_ROLL, tip: 0.12, yaw: 0, lid: LID_SHUT, opening: true };
 
   function pick(index) {
     held = index;
@@ -271,36 +274,40 @@
     document.body.classList.toggle("eraser-held", held === ERASER);
   }
 
-  function setOpen(next) {
-    open = next;
-    openedAt = performance.now();
-    document.body.classList.toggle("crayon-open", open);
-    ui.hidden = !open;
-    three.renderer.domElement.hidden = !open;
-    if (!open) pick(-1);
-    boxState.y = layout().rest;
-    if (open && !running) {
-      running = true;
-      last = performance.now();
-      requestAnimationFrame(frame);
-    }
+  function wake() {
+    if (!three || running) return;
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(frame);
   }
 
-  box.addEventListener("click", async () => {
-    if (!three) {
-      box.disabled = true;
-      try {
-        three = await build();
-      } catch (err) {
-        return; // no WebGL: the box just stays shut
-      } finally {
-        box.disabled = false;
-      }
+  function setOpen(next) {
+    open = next;
+    document.body.classList.toggle("crayon-open", open);
+    if (!open) {
+      ui.hidden = true;
+      pick(-1);
     }
-    setOpen(!open);
-  });
+    wake();
+  }
+
+  box.addEventListener("click", () => three && setOpen(!open));
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && open) setOpen(false);
+  });
+  // While hidden the box is stuck to the bottom of the page, so it scrolls.
+  window.addEventListener("scroll", wake, { passive: true });
+  window.addEventListener("resize", wake);
+  // The page doesn't wait for the crayons: they load once it has settled.
+  window.addEventListener("load", () => {
+    setTimeout(async () => {
+      try {
+        three = await build();
+        wake();
+      } catch (err) {
+        box.hidden = true; // no WebGL, no crayons
+      }
+    }, 300);
   });
 
   // The box's size for this screen, and where things sit inside it.
@@ -313,16 +320,24 @@
     const back = width / 1.74; // the back panel is taller: the lid closes down onto the front
     const depth = gap * 3;
     const step = gap * 0.6; // the back tier stands this much higher
-    return { width, height, back, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.34 };
+    const l = { width, height, back, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.34 };
+    // Hidden: sunk below the bottom of the page at the right, rolled so that
+    // its top right corner is the only thing poking up.
+    const pageBelow = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+    const cornerUp = (width / 2) * Math.sin(HIDDEN_ROLL) + back * Math.cos(HIDDEN_ROLL);
+    const cornerAcross = (width / 2) * Math.cos(HIDDEN_ROLL) - back * Math.sin(HIDDEN_ROLL);
+    l.hidden = { x: window.innerWidth - 64 - cornerAcross, y: 50 - cornerUp - pageBelow };
+    return l;
   }
 
   // Where a point inside the box (x across, y up, z towards the viewer) is on screen.
   function project(x, y, z, l) {
     const x1 = x * Math.cos(view.yaw) + z * Math.sin(view.yaw);
     const z1 = -x * Math.sin(view.yaw) + z * Math.cos(view.yaw);
+    const y1 = y * Math.cos(view.tip) - z1 * Math.sin(view.tip);
     return {
-      x: l.centre + x1,
-      y: boxState.y + y * Math.cos(view.tip) - z1 * Math.sin(view.tip),
+      x: view.x + x1 * Math.cos(view.roll) - y1 * Math.sin(view.roll),
+      y: view.y + x1 * Math.sin(view.roll) + y1 * Math.cos(view.roll),
       z: y * Math.sin(view.tip) + z1 * Math.cos(view.tip),
     };
   }
@@ -391,6 +406,11 @@
     sun.position.set(-0.5, 0.6, 1);
     scene.add(sun);
     const camera = new THREE.OrthographicCamera(0, 1, 1, 0, -3000, 3000);
+    // Everything is turned sideways first, then tipped, then rolled on screen.
+    const posed = (object) => {
+      object.rotation.order = "ZXY";
+      return object;
+    };
 
     const loader = new THREE.TextureLoader();
     const photo = async (name) => {
@@ -408,7 +428,7 @@
 
     // The box: unit panels, sized every frame by frame() so it fits the screen.
     // Printed card outside, white paper inside, brown card dividers.
-    const boxGroup = new THREE.Group();
+    const boxGroup = posed(new THREE.Group());
     const card = (map, color, side) => new THREE.MeshStandardMaterial({ map, color, roughness: 0.9, side });
     const inside = card(white, 0xfffdf6, THREE.DoubleSide);
     const yellow = card(null, 0xf2ae14, THREE.FrontSide);
@@ -448,7 +468,7 @@
       new THREE.BoxGeometry(1, 1, 1),
       new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 })
     );
-    scene.add(eraser);
+    scene.add(posed(eraser));
     boxParts.eraser = eraser;
 
     const paper = new THREE.MeshStandardMaterial({ map: labels, roughness: 0.85 });
@@ -479,7 +499,7 @@
         spin.add(label);
       }
 
-      const group = new THREE.Group();
+      const group = posed(new THREE.Group());
       group.add(spin);
       scene.add(group);
       return { group, spin, x: 0, y: 0, z: 0, vx: 0, vy: 0, tilt: 0, lean: TIP, yaw: YAW };
@@ -503,20 +523,25 @@
     const l = layout();
     const height = window.innerHeight;
     const inHand = (i) => i === held && (stroke || (pointer.type === "mouse" && pointer.moved > 4));
-    boxState.y = l.rest;
-    // Opening: turn from face-on to the angled view, then swing the lid back.
-    const progress = Math.min(1, (now - openedAt) / OPENING);
+    // Up from its hiding place, round to the angled view, lid back; or the reverse.
+    progress = Math.min(1, Math.max(0, progress + (open ? dt * 1000 / RISE : -dt * 1000 / SINK)));
     const smooth = (from, to) => {
       const k = Math.min(1, Math.max(0, (progress - from) / (to - from)));
       return k * k * (3 - 2 * k);
     };
+    const up = smooth(0, 0.34);
+    const turned = smooth(0.26, 0.7);
     view.opening = progress < 1;
-    view.tip = 0.12 + (TIP - 0.12) * smooth(0, 0.6);
-    view.yaw = YAW * smooth(0, 0.6);
-    view.lid = LID_SHUT + (LID_OPEN - LID_SHUT) * smooth(0.3, 1);
+    view.x = l.hidden.x + (l.centre - l.hidden.x) * up;
+    view.y = l.hidden.y + (l.rest - l.hidden.y) * up;
+    view.roll = HIDDEN_ROLL * (1 - up);
+    view.tip = 0.12 + (TIP - 0.12) * turned;
+    view.yaw = YAW * turned;
+    view.lid = LID_SHUT + (LID_OPEN - LID_SHUT) * smooth(0.5, 1);
+    if (open && !view.opening) ui.hidden = false;
     const b = three.box;
-    b.group.position.set(l.centre, boxState.y, 0);
-    b.group.rotation.set(view.tip, view.yaw, 0);
+    b.group.position.set(view.x, view.y, 0);
+    b.group.rotation.set(view.tip, view.yaw, view.roll);
     // Put a unit panel at (x, y, z), turned `turn` about the vertical, w wide and h tall.
     const place = (mesh, x, y, z, turn, w, h) => {
       mesh.position.set(x, y, z);
@@ -553,6 +578,7 @@
     const sponge = held === ERASER && inHand(ERASER) ? { x: pointer.x, y: height - pointer.y, z: 1500 } : eraserRest(l);
     b.eraser.position.set(sponge.x, sponge.y + (held === ERASER || hover === ERASER ? 6 : 0), sponge.z);
     b.eraser.rotation.set(view.tip, view.yaw, 0);
+    b.eraser.rotation.z = view.roll;
     b.eraser.visible = !view.opening; // it would poke through the closed lid
     b.eraser.scale.set(l.gap * 2.6, l.gap * 0.7, l.gap * 1.3);
 
@@ -565,7 +591,7 @@
       let yaw = view.yaw;
       if (view.opening) {
         // Crayons ride along inside the box while it turns.
-        Object.assign(crayon, { x: target.x, y: target.y, vx: 0, vy: 0, tilt: 0, lean, yaw });
+        Object.assign(crayon, { x: target.x, y: target.y, vx: 0, vy: 0, tilt: view.roll, lean, yaw });
       }
       let stiffness = 170;
       let damping = 13;
@@ -603,7 +629,8 @@
     });
 
     three.renderer.render(three.scene, three.camera);
-    if (open) requestAnimationFrame(frame);
+    // Keep going while it is out or on its way; hidden, one frame per scroll will do.
+    if (open || progress > 0) requestAnimationFrame(frame);
     else running = false;
   }
 })();
