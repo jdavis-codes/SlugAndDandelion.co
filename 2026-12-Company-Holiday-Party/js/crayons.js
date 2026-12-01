@@ -460,7 +460,7 @@
   // it or put it back; tap anywhere else on the box to put the box away.
   eraserUi.addEventListener("click", (event) => {
     const r = sponge.padSpot;
-    const onPad = r && Math.abs(event.clientX - r.x) < r.w / 2 + 10 && Math.abs(event.clientY - r.y) < r.h / 2 + 10;
+    const onPad = r && Math.abs(event.clientX - r.x) < r.w / 2 + 6 && event.clientY > r.top - 6 && event.clientY < r.bottom;
     if (onPad) pick(held === ERASER ? -1 : ERASER);
     else setSpongeOpen(false);
   });
@@ -994,15 +994,7 @@
     // and scrubbing swings it back and forth about that grip. The pose below
     // is of the grip; the pad's middle is worked out from it.
     const { Vector3, Euler } = three.THREE;
-    // Where the pad stands in the box, on screen, for tapping it (kept on the
-    // click area too, for tests).
-    sponge.padSpot = {
-      x: inBox.x,
-      y: window.innerHeight - inBox.y,
-      w: SPONGE.pad[0] * big,
-      h: SPONGE.pad[1] * big * Math.cos(tip),
-    };
-    eraserUi.dataset.pad = [sponge.padSpot.x, sponge.padSpot.y].map(Math.round).join(",");
+
     // In hand on a big screen the pad is drawn 2.5 times its size (and rubs
     // that much wider); in the box it matches the box.
     const padWant = held === ERASER && big > 1 ? Math.max(2.5, big) : big;
@@ -1044,9 +1036,39 @@
     b.eraser.position.set(pad.x + toMiddle.x, pad.y + toMiddle.y, pad.z + toMiddle.z);
     b.eraser.rotation.set(pad.tip, pad.yaw, pad.roll);
     b.eraser.scale.set(padW, padH, padD);
+    // The part of the pad you can see standing up out of the box, on screen,
+    // for tapping it: across its width, from its top down to where the box's
+    // front edge crosses it.
+    {
+      const { Vector3: V, Box3 } = three.THREE;
+      b.eraser.updateMatrixWorld(true);
+      b.eraserCarton.updateMatrixWorld(true);
+      const padBox = new Box3().setFromObject(b.eraser);
+      const mid = (padBox.min.x + padBox.max.x) / 2;
+      // How high a line between two points is where it crosses the pad's middle.
+      const heightAt = (p, q) => p.y + (q.y - p.y) * Math.min(1, Math.max(0, (mid - p.x) / (q.x - p.x || 1)));
+      // In front of the pad: the box's front wall, and above it the half-open
+      // front flap; whichever reaches higher is what hides the pad.
+      const W = SPONGE.width / 2;
+      const wall = heightAt(
+        b.eraserCarton.localToWorld(new V(-W, SPONGE.height, SPONGE.depth / 2)),
+        b.eraserCarton.localToWorld(new V(W, SPONGE.height, SPONGE.depth / 2))
+      );
+      const flapTip = heightAt(
+        b.eraserFlaps.front.localToWorld(new V(-W, 0, -SPONGE.depth / 2)),
+        b.eraserFlaps.front.localToWorld(new V(W, 0, -SPONGE.depth / 2))
+      );
+      sponge.padSpot = {
+        x: mid,
+        w: padBox.max.x - padBox.min.x,
+        top: window.innerHeight - padBox.max.y,
+        bottom: window.innerHeight - Math.max(wall, flapTip),
+      };
+    }
     // Its outline, while it is in hand: 4px all round.
     b.padHalo.visible = held === ERASER;
     b.padHalo.scale.set(1 + 8 / padW, 1 + 8 / padH, 1 + 8 / padD);
+    eraserUi.dataset.pad = [sponge.padSpot.top, sponge.padSpot.bottom, sponge.padSpot.x - sponge.padSpot.w / 2, sponge.padSpot.w].map(Math.round).join(",");
 
     three.crayons.forEach((crayon, i) => {
       // Where this crayon wants its tip, and how it wants to lean.
