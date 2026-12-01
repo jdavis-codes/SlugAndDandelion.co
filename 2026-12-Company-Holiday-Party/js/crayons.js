@@ -175,7 +175,7 @@
         stroke = { card, c: COLORS[held], p: [Math.round(at.x), Math.round(at.y)] };
         strokes.push(stroke);
         window.SDRack.paint(card);
-      } else if (!target.closest(".sleeve, .card, .timecard, a, button, input, textarea, label")) {
+      } else if (!target.closest(".sleeve, .card, .timecard, .plaque, a, button, input, textarea, label")) {
         const p = wallPoint(event);
         stroke = { c: COLORS[held], p, t: p[1], b: p[1] };
         wallStrokes.push(stroke);
