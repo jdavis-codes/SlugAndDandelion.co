@@ -231,7 +231,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
 
 .rack-top, .rack-base, .slot, .slot::after { background: center / 100% 100% no-repeat; }
 .rack-top { height: calc(60 * var(--u)); background-image: url("assets/rack-top.png"); }
-.rack-base { height: calc(279 * var(--u)); background-image: url("assets/rack-base.png"); }
+.rack-base { height: calc(258 * var(--u)); background-image: url("assets/rack-base.png"); }
 
 #guest-list { list-style: none; margin: 0; padding: 0; }
 
