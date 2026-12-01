@@ -495,7 +495,7 @@
   // The box's size for this screen, and where things sit inside it.
   function layout() {
     // Never so big that it fills a short (sideways phone) screen.
-    const width = Math.min(window.innerWidth - 28, 460, window.innerHeight * 0.75);
+    const width = Math.min(window.innerWidth - 28, 580, window.innerHeight * 1.05);
     // Sixteen crayons a row in three compartments (5, 6, 5) with dividers between.
     const gap = (width - 12) / (PER_ROW + 1);
     const radius = gap * 0.45;
