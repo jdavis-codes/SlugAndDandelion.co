@@ -823,20 +823,26 @@
   const FEATHER = 180;
   // (Not on sideways phones: there the bottom toolbar goes away and the boxes
   // sit off to the side, so there's nothing to hide.)
+  let feathered = false;
   function featherPage(parked) {
-    if (parked || (window.innerWidth > window.innerHeight * 1.25 && window.innerWidth < 760)) {
-      pageEl.style.webkitMaskImage = pageEl.style.maskImage = "";
-      return;
-    }
     // The fade slides in from below the window as a box comes out, and back
-    // down out of sight as the boxes go away, instead of switching on and off.
+    // down out of sight as the boxes go away. Until it would actually show
+    // (and once it's out of sight again) there's no mask on the page at all.
     const out = Math.max(progress, spongeProgress);
     const eased = out * out * (3 - 2 * out);
-    const cut = window.innerHeight - pageEl.getBoundingClientRect().top + (1 - eased) * (FEATHER + 20);
+    const drop = (1 - eased) * (FEATHER + 20); // how far below the window it is
+    const sideways = window.innerWidth > window.innerHeight * 1.25 && window.innerWidth < 760;
+    if (parked || sideways || drop >= FEATHER) {
+      if (feathered) pageEl.style.webkitMaskImage = pageEl.style.maskImage = "";
+      feathered = false;
+      return;
+    }
+    const cut = window.innerHeight - pageEl.getBoundingClientRect().top + drop;
     const mask = `linear-gradient(to bottom, #000 0, #000 ${cut - FEATHER}px, transparent ${cut}px)`;
     pageEl.style.webkitMaskImage = pageEl.style.maskImage = mask;
+    feathered = true;
   }
-  window.addEventListener("scroll", () => three && featherPage(isParked()), { passive: true });
+  window.addEventListener("scroll", () => feathered && featherPage(isParked()), { passive: true });
 
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
