@@ -275,7 +275,7 @@
       const rsvp = bySlot.get(i + 1) || null;
       listEl.append(slot(i + 1, rsvp, rsvp && rsvp.id === enteringId, frameFor(i, spares)));
     }
-    headcountEl.textContent = headcount ? `(${headcount})` : "";
+    if (headcountEl) headcountEl.textContent = headcount ? `(${headcount})` : "";
   }
 
   async function fetchList() {
@@ -809,24 +809,30 @@
 
   // "File another card": a fresh card slides in from the top of the screen
   // while the rack makes room below it.
+  // "Fill new RSVP": pull the card back down out of the envelope.
+  const drawer = document.querySelector(".card-drawer");
+  const sleeve = document.querySelector(".sleeve");
   document.getElementById("file-another").addEventListener("click", async () => {
-    const animate = !reducedMotion();
-    const rackBefore = attendanceEl.getBoundingClientRect().top;
+    const peek = filedEl.offsetHeight;
     filedEl.hidden = true;
     form.hidden = false;
-    document.body.scrollTo({ top: form.getBoundingClientRect().top + document.body.scrollTop - 12, behavior: "instant" });
-    if (animate) {
-      const rackAfter = attendanceEl.getBoundingClientRect().top;
-      form.style.transform = `translateY(${-form.getBoundingClientRect().bottom - 20}px)`;
-      attendanceEl.style.transform = `translateY(${rackBefore - rackAfter}px)`;
+    document.body.scrollTo({ top: sleeve.getBoundingClientRect().top + document.body.scrollTop - 12, behavior: "instant" });
+    if (!reducedMotion()) {
+      // Start with just its foot showing below the envelope, as it was.
+      const full = form.offsetHeight;
+      drawer.classList.add("pulling");
+      drawer.style.height = `${peek}px`;
+      form.style.transform = `translateY(${peek - full}px)`;
       await nextFrame();
-      form.classList.add("sliding");
-      attendanceEl.classList.add("sliding");
+      const ease = "1100ms cubic-bezier(0.35, 0.55, 0.2, 1)";
+      drawer.style.transition = `height ${ease}`;
+      form.style.transition = `transform ${ease}`;
+      sfx("pop");
+      drawer.style.height = `${full}px`;
       form.style.transform = "";
-      attendanceEl.style.transform = "";
-      await wait(750);
-      form.classList.remove("sliding");
-      attendanceEl.classList.remove("sliding");
+      await wait(1120);
+      drawer.classList.remove("pulling");
+      for (const el of [drawer, form]) el.style.transition = el.style.height = el.style.transform = "";
     }
     fields.name.focus({ preventScroll: true });
   });

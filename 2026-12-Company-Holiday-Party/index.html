@@ -58,6 +58,13 @@
             </header>
 
             <!-- The card that slides out of it -->
+            <!-- Once you've filed, the card is tucked back in the envelope with
+                 just its foot showing; pull it down to fill in another. -->
+            <div id="filed" role="status" hidden>
+                <span class="visually-hidden">Your attendance has been recorded.</span>
+                <button type="button" id="file-another" class="card-peek">Fill new RSVP</button>
+            </div>
+            <div class="card-drawer">
             <form class="card" id="rsvp-form" novalidate>
                 <div class="logo" aria-hidden="true"></div>
 
@@ -104,11 +111,10 @@
                 </div>
 
             </form>
+            </div>
 
             <!-- Time card rack: one pocket per RSVP (filled in by js/rsvp.js) -->
-            <section class="attendance" aria-labelledby="attendance-title">
-                <h2 id="attendance-title">Attendance Record <span id="headcount"></span></h2>
-                <p id="filed" role="status" hidden>Your attendance has been recorded. <button type="button" class="text-button" id="file-another">File another card</button></p>
+            <section class="attendance" aria-label="Attendance record">
                 <!-- The time clock every card is punched in before it is filed. -->
                 <div class="clock" aria-hidden="true">
                     <div class="clock-body"></div>

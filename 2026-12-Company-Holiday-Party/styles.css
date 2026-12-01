@@ -268,13 +268,6 @@ button:disabled { opacity: 0.6; cursor: wait; }
 
 .attendance { margin-top: 44px; }
 
-.attendance h2 {
-  margin: 0 0 18px;
-  color: var(--ink);
-  font-size: 1.15rem;
-  font-weight: normal;
-  text-align: center;
-}
 
 .rack {
   width: min(100%, 340px);
@@ -504,7 +497,45 @@ body.crayon-held .timecard.mine { translate: 0 calc(-136 * var(--u)); }
 /* "File another card": the new card and the rack glide into place. */
 .card.sliding, .attendance.sliding { transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1); }
 
-#filed { margin: -6px 0 18px; color: var(--ink); text-align: center; }
+#filed { margin: 0; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* "Fill new RSVP": the card's foot, poking out from under the envelope.
+   Pulling it slides the whole card down out of the envelope (js/rsvp.js). */
+.card-peek,
+.card-peek:hover {
+  position: relative;
+  display: block;
+  width: calc(100% - 24px);
+  height: 46px;
+  margin: -6px 12px 0;
+  padding: 18px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--card) url("assets/paper-card.webp?v=__ASSET_VERSION__") 0 0 / 400px auto;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
+  color: var(--ink);
+  font: 0.95rem/1 var(--type);
+  letter-spacing: 0.04em;
+  text-transform: none;
+  cursor: pointer;
+  transition: translate 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.card-peek::after { content: " ↓"; }
+.card-peek:hover { translate: 0 4px; } /* a little tug */
+.card-peek:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+.card-drawer { position: relative; }
+.card-drawer.pulling { overflow: hidden; } /* the envelope's edge, while it comes out */
 
 .text-button {
   display: block;
