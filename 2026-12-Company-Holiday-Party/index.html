@@ -124,6 +124,26 @@
             </footer>
 
         </main>
+        <!-- The office corkboard: beside the page on wide screens, below it on
+             narrow ones. Anyone can pin up a photo (stored in R2) and drag
+             photos about by their pushpins (js/corkboard.js). -->
+        <section class="corkboard" aria-labelledby="cork-title">
+            <div class="cork-frame">
+                <div class="cork" id="cork">
+                    <div class="cork-note">
+                        <h2 id="cork-title">Bulletin Board</h2>
+                        <p>Photos from the office. Pin yours up!</p>
+                    </div>
+                </div>
+            </div>
+            <div class="cork-actions">
+                <label class="cork-add" id="cork-add">
+                    <input type="file" id="cork-file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*">
+                    Pin up a photo
+                </label>
+                <p id="cork-status" role="status" aria-live="polite"></p>
+            </div>
+        </section>
         <!-- Someone left a box of crayons in the supply closet. Only a corner shows. -->
         <div class="crayon-nook">
             <button type="button" id="crayon-box" aria-label="A box of crayons"></button>
@@ -133,6 +153,14 @@
             <button type="button" id="eraser-box" aria-label="A box of magic erasers"></button>
         </div>
     </div>
+    <!-- A photo off the board, up close -->
+    <dialog id="cork-viewer">
+        <img alt="">
+        <div class="cork-viewer-actions">
+            <button type="button" id="cork-takedown" hidden>Take it down</button>
+            <button type="button" id="cork-close">Put it back</button>
+        </div>
+    </dialog>
     <div id="eraser-ui" hidden></div>
     <div id="crayon-ui" hidden>
     </div>
@@ -140,5 +168,6 @@
     <script src="js/rsvp.js?v=__ASSET_VERSION__"></script>
     <script src="js/crayons.js?v=__ASSET_VERSION__"></script>
     <script src="js/plaques.js?v=__ASSET_VERSION__"></script>
+    <script src="js/corkboard.js?v=__ASSET_VERSION__"></script>
 </body>
 </html>

@@ -724,3 +724,238 @@ body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
 
 /* Lettering cut into the brass: a light edge below each stroke. */
 .plaque-plate span { text-shadow: 0 1px 0 rgba(255, 245, 200, 0.6); }
+
+/* ── The corkboard ──────────────────────────────────────────────────────── */
+/* Cork (assets/cork.webp, drawn for the site at twice its displayed size so
+   it stays crisp on high-density screens) in a light oak frame, with photos
+   held on by pushpins (js/corkboard.js). Below the page on narrow screens;
+   hung on the wall to the right of it where there is room. Everything on
+   the board is sized in cqw, hundredths of the cork's width, and photos are
+   placed in fractions of it, so it looks the same on every screen. */
+
+.corkboard {
+  position: relative;
+  z-index: 1;
+  max-width: 390px;
+  margin: -24px auto 0;
+  padding: 0 16px 96px; /* clear of the boxes parked at the foot of the page */
+}
+
+@media (min-width: 1200px) {
+  .corkboard {
+    position: absolute;
+    top: 150px;
+    left: calc(50% + 235px);
+    width: clamp(330px, 50vw - 265px, 540px);
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+.cork-frame {
+  position: relative;
+  padding: 16px;
+  box-shadow:
+    0 2px 2px rgba(0, 0, 0, 0.35),
+    6px 14px 22px rgba(0, 0, 0, 0.35);
+}
+
+/* Oak: the plaques' walnut, bleached. Its bevelled edge makes the frame's. */
+.cork-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #c4975e url("assets/plaque-wood.webp?v=__ASSET_VERSION__") center / 100% 100% no-repeat;
+  filter: sepia(0.8) saturate(1.2) brightness(1.6) hue-rotate(-6deg);
+}
+
+.cork {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: #b8875a url("assets/cork.webp?v=__ASSET_VERSION__") 0 0 / 512px auto;
+  /* the frame's lip throws a shadow on to the cork */
+  box-shadow:
+    inset 2px 3px 6px rgba(40, 20, 0, 0.55),
+    inset -1px -1px 2px rgba(255, 235, 200, 0.25);
+  touch-action: pan-y;
+}
+
+.cork-note {
+  position: absolute;
+  left: 6cqw;
+  top: 5cqw;
+  width: 46cqw;
+  padding: 6.4cqw 3.4cqw 3cqw;
+  rotate: -2deg;
+  background: var(--card) url("assets/paper-card.webp?v=__ASSET_VERSION__") 0 0 / 260px auto;
+  border-top: 1cqw solid #b9382f;
+  box-shadow: 0.4cqw 0.8cqw 1.4cqw rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.cork-note h2 {
+  margin: 0 0 1cqw;
+  font-size: 5.2cqw;
+  font-weight: normal;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cork-note p {
+  margin: 0;
+  font-family: "Homemade Apple", cursive;
+  font-size: 3.4cqw;
+  line-height: 1.6;
+}
+
+/* The note's own pin (decoration; photos carry theirs). */
+.cork-note::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0.6cqw;
+  width: 4.4cqw;
+  height: 4.4cqw;
+  margin-left: -2.2cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #fff 0 6%, #e8564c 22%, #a8211b 70%, #6e110d);
+  box-shadow: 0.5cqw 0.9cqw 0.8cqw rgba(30, 10, 0, 0.5);
+}
+
+/* A photo: a print with a white border, its pin at (--x, --y) on the board,
+   turned about the pin. --w is its width in cqw. */
+.cork-photo {
+  --w: 30;
+  --pin-y: 3.2cqw; /* how far below the print's top edge the pin goes in */
+  position: absolute;
+  left: calc(var(--x) * 100%);
+  top: calc(var(--y) * 100%);
+  width: calc(var(--w) * 1cqw);
+  margin: calc(-1 * var(--pin-y)) 0 0 calc(var(--w) * -0.5cqw);
+  padding: 1.5cqw 1.5cqw 1.7cqw;
+  background: #f7f5ef;
+  box-shadow:
+    0 0.2cqw 0.3cqw rgba(0, 0, 0, 0.35),
+    0.6cqw 1.2cqw 1.8cqw rgba(30, 10, 0, 0.35);
+  transform-origin: 50% var(--pin-y);
+  rotate: var(--angle, 0rad);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: scale 160ms ease, box-shadow 160ms ease, rotate 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.cork-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #ddd8cc;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.cork-photo:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Lifted off the board: bigger, with a longer shadow, pin and all. */
+.cork-photo.held {
+  z-index: 9999 !important;
+  scale: 1.05;
+  cursor: grabbing;
+  box-shadow:
+    0 0.4cqw 0.6cqw rgba(0, 0, 0, 0.3),
+    1.6cqw 3.4cqw 4cqw rgba(30, 10, 0, 0.4);
+  transition: scale 160ms ease, box-shadow 160ms ease;
+}
+
+/* Waiting on the upload: not pinned in yet. */
+.cork-photo.sending { opacity: 0.7; }
+.cork-photo.sending .pin { display: none; }
+
+/* A pushpin, seen from the front: a glossy plastic head, its shadow cast down
+   and to the right on the photo. */
+.pin {
+  position: absolute;
+  left: 50%;
+  top: var(--pin-y);
+  width: 4.6cqw;
+  height: 4.6cqw;
+  margin: -2.3cqw 0 0 -2.3cqw;
+  border-radius: 50%;
+  rotate: calc(-1 * var(--angle, 0rad)); /* keep its highlight top left */
+  background: radial-gradient(circle at 35% 32%, #fff 0 6%, var(--pin-light) 22%, var(--pin-dark) 70%, var(--pin-edge));
+  box-shadow:
+    inset -0.3cqw -0.4cqw 0.6cqw rgba(0, 0, 0, 0.25),
+    0.6cqw 1cqw 0.8cqw rgba(30, 10, 0, 0.45);
+  pointer-events: none;
+}
+
+.cork-photo.held .pin { box-shadow: inset -0.3cqw -0.4cqw 0.6cqw rgba(0, 0, 0, 0.25), 1.4cqw 2.4cqw 1.6cqw rgba(30, 10, 0, 0.35); }
+
+.pin[data-pin="red"]    { --pin-light: #e8564c; --pin-dark: #a8211b; --pin-edge: #6e110d; }
+.pin[data-pin="blue"]   { --pin-light: #5b8de0; --pin-dark: #1f4fa6; --pin-edge: #102c63; }
+.pin[data-pin="yellow"] { --pin-light: #f7d75c; --pin-dark: #d19f12; --pin-edge: #8a6406; }
+.pin[data-pin="green"]  { --pin-light: #63c27a; --pin-dark: #23803a; --pin-edge: #11491f; }
+.pin[data-pin="white"]  { --pin-light: #fbfbf7; --pin-dark: #d6d4cc; --pin-edge: #9c9a92; }
+.pin[data-pin="black"]  { --pin-light: #6a6c74; --pin-dark: #24252b; --pin-edge: #0c0c10; }
+
+.cork-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 14px;
+}
+
+/* Looks like the site's other buttons; it is a label for the file input. */
+.cork-add {
+  display: inline-block;
+  padding: 10px 16px;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--card);
+  font: 1.05rem/1 var(--type);
+  cursor: pointer;
+}
+
+.cork-add:hover { background: transparent; color: var(--ink); }
+.cork-add:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; }
+.cork-add.busy { opacity: 0.6; pointer-events: none; }
+.cork-add input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+#cork-status { flex: 1 1 160px; margin: 0; font-size: 0.9rem; }
+#cork-status.error { color: var(--error); }
+
+/* A photo up close. */
+#cork-viewer {
+  max-width: min(94vw, 1100px);
+  max-height: 94vh;
+  padding: 14px 14px 12px;
+  border: 0;
+  background: #f7f5ef;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+#cork-viewer::backdrop { background: rgba(20, 22, 18, 0.72); }
+
+#cork-viewer img {
+  display: block;
+  max-width: calc(min(94vw, 1100px) - 28px);
+  max-height: calc(94vh - 90px);
+  width: auto;
+  height: auto;
+  margin: 0 auto;
+  background: #ddd8cc;
+}
+
+.cork-viewer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.cork-viewer-actions button { padding: 8px 14px; font-size: 0.95rem; }

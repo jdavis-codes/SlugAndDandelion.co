@@ -180,3 +180,22 @@ A box of crayons peeks out at the bottom of the page (`js/crayons.js`). Opening 
 ### Sound effects (2026-12)
 
 `js/sounds.js` synthesises every sound with Web Audio (no audio files): a time clock stamp when an RSVP is filed, paper slides for cards going in and out of pockets, a waxy scratch while drawing and a squeak while erasing (both louder the faster you move), cardboard thumps for the box lids and flaps, and a tick for picking up a crayon.
+
+### Corkboard (2026-12)
+
+A corkboard hangs on the wall to the right of the page on wide screens (below it on narrow ones). Anyone can pin up a photo and drag any photo about by its pushpin; tapping one opens it full size, where whoever pinned it up can take it down again (they hold a token in `localStorage`; the hosts can delete any photo with `DELETE /api/corkboard?key=ADMIN_KEY`).
+
+The page shrinks each photo before sending it (a full copy at most 2400px and a 720px one for the board, WebP or JPEG), and `functions/api/corkboard/` stores both in R2 and where each hangs in D1 (`cork_photos`, created on first request). The server checks the files really are JPEG, PNG or WebP, caps them at 8 MB and the board at 150 photos per party. `assets/cork.webp` is drawn procedurally for the site (a seamless 1024px tile shown at 512px, so it's sharp on high-density screens).
+
+One-time setup in the Cloudflare dashboard:
+
+1. **R2 → Create bucket** (any name, e.g. `slug-dandelion-photos`). It stays private: photos are served through `/api/corkboard/<key>`.
+2. **Pages project → Settings → Bindings → Add → R2 bucket**, variable name `PHOTOS`, for both Production and Preview. Redeploy.
+
+Photos are stored under the party's name (`CURRENT_MONTH/…`), so a new month starts with an empty board. When archiving, download anything worth keeping from the bucket; the archived site has no board.
+
+Local dev with the board:
+
+```bash
+bash build.sh && npx wrangler pages dev dist --d1 DB --r2 PHOTOS
+```

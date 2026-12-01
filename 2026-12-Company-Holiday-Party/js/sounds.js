@@ -1,5 +1,6 @@
 // Sound effects, all synthesised with Web Audio: no recordings to load.
-//   SDSound.play(name, { volume })   one-shot: punch, slide, pop, pick, flap, clack
+//   SDSound.play(name, { volume })   one-shot: punch, slide, pop, pick, flap,
+//                                    clack, tack, untack
 //   SDSound.loop(name)               a held sound: scribble, rub; returns
 //                                    { level(0..1), stop() } so it can follow
 //                                    how fast the pointer is moving.
@@ -107,6 +108,17 @@
     clack(t, v) {
       knock(t, { freq: 1400, drop: 0.7, length: 0.04, gain: 0.12 * v, type: "triangle" });
       hiss(t, { length: 0.05, from: 4000, q: 3, gain: 0.08 * v });
+    },
+    // A pushpin pressed into cork: a click of plastic, a dull thud.
+    tack(t, v) {
+      knock(t, { freq: 1800, drop: 0.8, length: 0.025, gain: 0.08 * v, type: "triangle" });
+      knock(t + 0.012, { freq: 240, drop: 0.45, length: 0.1, gain: 0.35 * v });
+      hiss(t + 0.012, { length: 0.07, type: "lowpass", from: 900, gain: 0.25 * v });
+    },
+    // …and pulled back out: a short squeak upwards.
+    untack(t, v) {
+      hiss(t, { length: 0.06, from: 900, to: 2200, q: 3, gain: 0.12 * v });
+      knock(t + 0.03, { freq: 700, drop: 1.3, length: 0.04, gain: 0.05 * v, type: "triangle" });
     },
   };
 
