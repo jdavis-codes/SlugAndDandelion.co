@@ -1,5 +1,5 @@
 // RSVP API on Cloudflare Pages Functions + D1.
-//   GET  /api/rsvp            → public guest list (name, position, dept, guests, boss_message)
+//   GET  /api/rsvp            → public guest list (name, position, dept, guests, boss_message, when filed)
 //   GET  /api/rsvp?key=...    → every column (email, phone, etc.), if key matches the ADMIN_KEY secret
 //   POST /api/rsvp            → add an RSVP; it lands in a random free pocket.
 //                               Returns its id, pocket and a private edit key.
@@ -16,7 +16,7 @@ import { PARTY } from "../_party.js";
 // accepted by POST and added to the table automatically on the next request.
 const TEXT_FIELDS = { position: 40, dept: 40, fav_color: 30, birthday: 30, email: 120, phone: 30, message: 280, boss_message: 200 };
 // `message` is the private note to the host; `boss_message` is shown on the card.
-const PUBLIC_COLUMNS = "id, slot, name, position, dept, guests, boss_message, doodle";
+const PUBLIC_COLUMNS = "id, slot, created_at, name, position, dept, guests, boss_message, doodle";
 
 const RACK_POCKETS = 24; // pockets in the rack photo; past that the rack grows
 

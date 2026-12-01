@@ -173,6 +173,22 @@
   const noBrowsing = () =>
     document.body.classList.contains("scribbling") || (crayonOut() && !document.body.classList.contains("eraser-held"));
 
+  // When an RSVP was filed, as a time clock would stamp it: "DEC 01" and
+  // "8:03P", in party time (Salem, MA). The server keeps UTC.
+  const CLOCK = { timeZone: "America/New_York" };
+  function punched(createdAt) {
+    const when = createdAt && new Date(`${createdAt.replace(" ", "T")}Z`);
+    if (!when || Number.isNaN(when.getTime())) return null;
+    const part = (options) => new Intl.DateTimeFormat("en-US", { ...CLOCK, ...options }).formatToParts(when);
+    const get = (parts, type) => parts.find((p) => p.type === type)?.value ?? "";
+    const d = part({ month: "short", day: "2-digit" });
+    const t = part({ hour: "numeric", minute: "2-digit", hour12: true });
+    return {
+      day: `${get(d, "month").toUpperCase()} ${get(d, "day")}`,
+      time: `${get(t, "hour")}:${get(t, "minute")}${get(t, "dayPeriod").charAt(0).toUpperCase()}`,
+    };
+  }
+
   // One rack pocket. With an RSVP it holds a time card; without, it stays empty.
   function slot(number, rsvp, entering, frame) {
     const li = el("li", "slot");
@@ -206,6 +222,13 @@
     const memo = el("div", "timecard-memo");
     memo.append(el("span", "memo-text", rsvp.boss_message || "Nothing to report."));
 
+    const stamp = punched(rsvp.created_at);
+    if (stamp) {
+      const ink = el("span", "timecard-stamp");
+      ink.append(el("span", "", stamp.day), el("span", "", stamp.time));
+      ink.setAttribute("aria-label", `Filed ${stamp.day} ${stamp.time}`);
+      card.append(ink);
+    }
     card.append(head, memo);
     card.rsvp = rsvp;
     if (!Array.isArray(rsvp.strokes)) rsvp.strokes = parseDoodle(rsvp.doodle);

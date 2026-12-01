@@ -387,6 +387,24 @@ button:disabled { opacity: 0.6; cursor: wait; }
 }
 
 .timecard-head span { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* The time clock's stamp: when the RSVP was filed, in faded purple ink.
+   It sits low enough to be hidden behind the pocket's tab until the card is
+   pulled up. */
+.timecard-stamp {
+  position: absolute;
+  left: calc(9 * var(--u));
+  top: calc(14 * var(--u));
+  color: #5d3f8f;
+  font: bold calc(8.5 * var(--u)) / calc(9 * var(--u)) "Courier New", Courier, monospace;
+  letter-spacing: 0.08em;
+  opacity: 0.82;
+  mix-blend-mode: multiply;
+  text-shadow: 0 0 calc(0.6 * var(--u)) rgba(93, 63, 143, 0.6);
+  pointer-events: none;
+}
+
+.timecard-stamp span { display: block; }
 .timecard-name { font-size: calc(12.5 * var(--u)); line-height: calc(15 * var(--u)); }
 .timecard-role { font-size: calc(8.5 * var(--u)); line-height: calc(10 * var(--u)); color: var(--ink-soft); }
 
