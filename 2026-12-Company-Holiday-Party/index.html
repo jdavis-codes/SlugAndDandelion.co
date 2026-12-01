@@ -106,9 +106,17 @@
             </form>
 
             <!-- Time card rack: one pocket per RSVP (filled in by js/rsvp.js) -->
-            <section class="attendance" aria-labelledby="attendance-title">
-                <h2 id="attendance-title">Attendance Record <span id="headcount"></span></h2>
-                <p id="filed" role="status" hidden>Your attendance has been recorded. <button type="button" class="text-button" id="file-another">File another card</button></p>
+            <section class="attendance" aria-label="Attendance record">
+                <!-- Once you've filed: a stack of blank cards to take another from. -->
+                <div id="filed" role="status" hidden>
+                    <span class="visually-hidden">Your attendance has been recorded.</span>
+                    <button type="button" id="file-another" class="blank-cards" aria-label="File another card">
+                        <span class="blank" aria-hidden="true"></span>
+                        <span class="blank" aria-hidden="true"></span>
+                        <span class="blank" aria-hidden="true"></span>
+                        <span class="dymo" aria-hidden="true">TAKE A CARD</span>
+                    </button>
+                </div>
                 <!-- The time clock every card is punched in before it is filed. -->
                 <div class="clock" aria-hidden="true">
                     <div class="clock-body"></div>

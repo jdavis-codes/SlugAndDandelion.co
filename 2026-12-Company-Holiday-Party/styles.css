@@ -268,13 +268,6 @@ button:disabled { opacity: 0.6; cursor: wait; }
 
 .attendance { margin-top: 44px; }
 
-.attendance h2 {
-  margin: 0 0 18px;
-  color: var(--ink);
-  font-size: 1.15rem;
-  font-weight: normal;
-  text-align: center;
-}
 
 .rack {
   width: min(100%, 340px);
@@ -504,7 +497,86 @@ body.crayon-held .timecard.mine { translate: 0 calc(-136 * var(--u)); }
 /* "File another card": the new card and the rack glide into place. */
 .card.sliding, .attendance.sliding { transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1); }
 
-#filed { margin: -6px 0 18px; color: var(--ink); text-align: center; }
+#filed { margin: 0 0 4px; text-align: center; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* "File another card": a little stack of blank time cards with a red label
+   tape stuck on, to take a fresh one from. */
+.blank-cards,
+.blank-cards:hover {
+  position: relative;
+  display: block;
+  width: 180px;
+  height: 120px;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.blank {
+  position: absolute;
+  left: 20px;
+  top: 12px;
+  width: 140px;
+  height: 84px;
+  background: var(--card) url("assets/paper-card.webp?v=__ASSET_VERSION__") 0 0 / 200px auto;
+  border-top: 3px solid #b9382f;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: translate 250ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+/* Printed on each: a rule under the name, and faint lines below. */
+.blank::before,
+.blank::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+}
+
+.blank::before { top: 20px; height: 1.5px; background: rgba(27, 29, 42, 0.75); }
+.blank::after {
+  top: 30px;
+  bottom: 10px;
+  background: repeating-linear-gradient(transparent 0 10px, rgba(27, 29, 42, 0.18) 10px 11px);
+}
+
+.blank:nth-child(1) { rotate: -5deg; translate: -7px 7px; }
+.blank:nth-child(2) { rotate: 3deg; translate: 6px 3px; }
+.blank:nth-child(3) { rotate: -0.5deg; }
+.blank-cards:hover .blank:nth-child(3),
+.blank-cards:focus-visible .blank:nth-child(3) { translate: 0 -10px; }
+
+/* Embossed label-maker tape. */
+.dymo {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  z-index: 1;
+  translate: -50% 0;
+  rotate: -2deg;
+  padding: 5px 10px 4px;
+  border-radius: 2px;
+  background: linear-gradient(#d8263a, #b3162a);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  color: #fff;
+  font: bold 13px/1 "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45), 0 -1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.blank-cards:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 
 .text-button {
   display: block;

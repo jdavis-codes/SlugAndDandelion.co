@@ -275,7 +275,7 @@
       const rsvp = bySlot.get(i + 1) || null;
       listEl.append(slot(i + 1, rsvp, rsvp && rsvp.id === enteringId, frameFor(i, spares)));
     }
-    headcountEl.textContent = headcount ? `(${headcount})` : "";
+    if (headcountEl) headcountEl.textContent = headcount ? `(${headcount})` : "";
   }
 
   async function fetchList() {
