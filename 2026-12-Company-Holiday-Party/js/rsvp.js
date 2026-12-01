@@ -150,15 +150,6 @@
       return x >= 0 && x <= 197 && y >= 0 && y <= 207 ? { x, y } : null;
     },
     paint: paintDoodle,
-    // The magic eraser: anyone may take strokes off any card.
-    async erase(card) {
-      const { id, strokes } = card.rsvp;
-      await fetch("/api/rsvp", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, erase: strokes }),
-      }).catch(() => {});
-    },
     async save(card) {
       const { id, strokes } = card.rsvp;
       await fetch("/api/rsvp", {
@@ -643,7 +634,7 @@
     form.hidden = true;
     form.style.visibility = "";
     filedEl.hidden = false;
-    window.scrollTo({ top: attendanceEl.getBoundingClientRect().top + window.scrollY - 20, behavior: "instant" });
+    document.body.scrollTo({ top: attendanceEl.getBoundingClientRect().top + document.body.scrollTop - 20, behavior: "instant" });
     if (!animate) return;
     const after = attendanceEl.getBoundingClientRect().top;
     attendanceEl.style.transform = `translateY(${before - after}px)`;
@@ -730,7 +721,7 @@
     const rackBefore = attendanceEl.getBoundingClientRect().top;
     filedEl.hidden = true;
     form.hidden = false;
-    window.scrollTo({ top: form.getBoundingClientRect().top + window.scrollY - 12, behavior: "instant" });
+    document.body.scrollTo({ top: form.getBoundingClientRect().top + document.body.scrollTop - 12, behavior: "instant" });
     if (animate) {
       const rackAfter = attendanceEl.getBoundingClientRect().top;
       form.style.transform = `translateY(${-form.getBoundingClientRect().bottom - 20}px)`;

@@ -175,7 +175,7 @@ The paper surfaces and the wall are photographs from Unsplash (free under the Un
 
 ### Crayons (2026-12)
 
-A box of crayons peeks out at the bottom of the page (`js/crayons.js`). Opening it loads three.js (vendored in `assets/vendor/`, MIT) and brings up a 3D box holding 32 crayons at the bottom of the screen; with one in hand you can scribble on the wall (shared through `functions/api/scribbles.js`, in real pixels from the page's centre line, which is why the content column is the same width on every screen) and on your own card (saved to the `doodle` column). Both are visible to everyone. A box of magic erasers hides in the opposite corner; its pad is a brush that rubs out whatever part of anyone's scribbles it passes over. `assets/crayons.webp` (the labels) and `assets/crayon-box*.webp` (the box panels) are cut from photos supplied for the site.
+A box of crayons peeks out at the bottom of the page (`js/crayons.js`). Opening it loads three.js (vendored in `assets/vendor/`, MIT) and brings up a 3D box holding 32 crayons at the bottom of the screen; with one in hand you can scribble on the wall (shared through `functions/api/scribbles.js`, in real pixels from the page's centre line, which is why the content column is the same width on every screen) and on your own card (saved to the `doodle` column). Both are visible to everyone. A box of magic erasers hides in the opposite corner; its pad is a brush that rubs out whatever part of a scribble it passes over: anyone's on the wall, but on cards only your own (the hosts can remove anything else in the D1 table). `assets/crayons.webp` (the labels) and `assets/crayon-box*.webp` (the box panels) are cut from photos supplied for the site.
 
 ### Sound effects (2026-12)
 

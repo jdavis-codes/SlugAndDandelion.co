@@ -3,7 +3,7 @@
 // sits at the bottom of the screen, two tiers of them; pick one and
 // scribble on the wall or on your own time card. Both are saved, so everyone
 // sees them. In the opposite corner hides a box of magic erasers; the pad
-// rubs out anybody's scribbles, wherever it passes. Box and crayons are three.js models wrapped in photos of the
+// rubs out scribbles wherever it passes: anyone's on the wall, only your own on cards. Box and crayons are three.js models wrapped in photos of the
 // real things.
 (function () {
   // Thirty-two crayons from the 96 box, in the order they sit in
@@ -24,6 +24,10 @@
   const eraserUi = document.getElementById("eraser-ui");
   const ui = document.getElementById("crayon-ui");
   const wall = document.getElementById("wall-scribbles");
+  // The page scrolls inside body, and .page holds everything that scrolls.
+  const scroller = document.body;
+  const pageEl = document.querySelector(".page");
+  const pageHeight = () => pageEl.offsetHeight;
   const ctx = wall.getContext("2d");
 
   let open = false;
@@ -81,7 +85,7 @@
   let scale = 1;
   function sizeWall() {
     const width = document.documentElement.clientWidth;
-    const height = document.body.offsetHeight;
+    const height = pageHeight();
     // Keep within the canvas size phones allow (about 16 million pixels).
     scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(15e6 / Math.max(1, width * height)));
     wall.style.height = `${height}px`;
@@ -139,14 +143,14 @@
     });
   }
   window.addEventListener("resize", sizeWall);
-  new ResizeObserver(sizeWall).observe(document.body);
+  new ResizeObserver(sizeWall).observe(pageEl);
   sizeWall();
   loadWall();
 
   // ── Drawing ───────────────────────────────────────────────────────────────
 
   function wallPoint(event) {
-    return [Math.round(event.clientX - document.documentElement.clientWidth / 2), Math.round(event.clientY + window.scrollY)];
+    return [Math.round(event.clientX - document.documentElement.clientWidth / 2), Math.round(event.clientY + scroller.scrollTop)];
   }
 
   document.addEventListener("pointerdown", (event) => {
@@ -238,7 +242,8 @@
       queueWall({ t: y - RUB, b: y + RUB });
     }
 
-    const card = document.elementFromPoint(clientX, clientY)?.closest(".timecard");
+    // On cards, only your own: other people's are theirs (the hosts tidy up).
+    const card = document.elementFromPoint(clientX, clientY)?.closest(".timecard.mine");
     const at = card && window.SDRack.point(card, clientX, clientY);
     if (at) {
       const strokes = card.rsvp.strokes;
@@ -308,7 +313,7 @@
           .then((data) => pieces.forEach((s, i) => (s.id = data.ids[i])))
           .catch(loadWall);
       }
-      for (const card of done.cards) window.SDRack.erase(card);
+      for (const card of done.cards) window.SDRack.save(card);
     } else if (done.card) {
       const card = done.card;
       delete done.card; // only colour and points are saved
@@ -390,7 +395,7 @@
     // pocket's top edge down to the pocket's mouth, about 20 below it.
     const middle = pocket.getBoundingClientRect().top - 64 * u;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollBy({ top: middle - boxTop / 2, behavior: still ? "auto" : "smooth" });
+    scroller.scrollBy({ top: middle - boxTop / 2, behavior: still ? "auto" : "smooth" });
   }
 
   // How tall the crayon box stands at the bottom of the screen once open
@@ -465,7 +470,7 @@
   // page, which the browser scrolls itself; only once one is opened does the
   // canvas fix to the screen and follow along in script.
   const isParked = () => !open && !spongeOpen && progress === 0 && spongeProgress === 0;
-  new ResizeObserver(wake).observe(document.body);
+  new ResizeObserver(wake).observe(pageEl);
   window.addEventListener("resize", wake);
   // The page doesn't wait for the crayons: they load once it has settled.
   window.addEventListener("load", () => {
@@ -490,7 +495,7 @@
     const depth = gap * 3;
     const step = gap * 0.6; // the back tier stands this much higher
     const l = { width, height, back, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.34 };
-    l.pageBelow = isParked() ? 0 : document.body.offsetHeight - window.scrollY - window.innerHeight;
+    l.pageBelow = isParked() ? 0 : pageHeight() - scroller.scrollTop - window.innerHeight;
     // Hidden: sunk below the bottom of the page at the right, rolled so that
     // its top right corner is the only thing poking up.
     const cornerUp = (width / 2) * Math.sin(HIDDEN_ROLL) + back * Math.cos(HIDDEN_ROLL);
@@ -732,27 +737,50 @@
       return { group, spin, x: 0, y: 0, z: 0, vx: 0, vy: 0, tilt: 0, lean: TIP, yaw: YAW };
     });
 
-    const resize = () => {
+    window.addEventListener("resize", () => (fitted = null));
+    // A box that is put away is cut off at the bottom of the page, so below
+    // the page's end (behind iOS's toolbar) only an opened box shows.
+    renderer.localClippingEnabled = true;
+    const clips = { crayons: new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6), sponge: new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6) };
+    const clipAll = (root, plane) =>
+      root.traverse((o) => [].concat(o.material || []).forEach((m) => (m.clippingPlanes = [plane])));
+    clipAll(boxGroup, clips.crayons);
+    crayons.forEach((c) => clipAll(c.group, clips.crayons));
+    clipAll(eraserCarton, clips.sponge);
+    clipAll(eraser, clips.sponge);
+
+    return { THREE, renderer, scene, camera, crayons, box: boxParts, clips };
+  }
+
+  // Size and place the 3D canvas: fixed to the window while a box is out,
+  // parked at the foot of the page while both are put away. Scene y = 0 is
+  // the window's bottom edge.
+  let fitted = null;
+  function fitCanvas(parked) {
+    const { renderer, camera } = three;
+    const canvas = renderer.domElement;
+    const key = `${parked} ${window.innerWidth} ${window.innerHeight}`;
+    if (fitted !== key) {
+      fitted = key;
+      canvas.classList.toggle("parked", parked);
+      canvas.style.height = `${window.innerHeight}px`;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(window.innerWidth, window.innerHeight, false);
+      camera.left = 0;
       camera.right = window.innerWidth;
       camera.top = window.innerHeight;
+      camera.bottom = 0;
       camera.updateProjectionMatrix();
-    };
-    window.addEventListener("resize", resize);
-    resize();
-    return { THREE, renderer, scene, camera, crayons, box: boxParts };
+    }
+    // (The page's own height: the parked canvas must not count itself.)
+    canvas.style.top = parked ? `${pageHeight() - window.innerHeight}px` : "0";
   }
 
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const parked = isParked();
-    const canvas = three.renderer.domElement;
-    canvas.classList.toggle("parked", parked);
-    // (The page's own height: the parked canvas must not count itself.)
-    canvas.style.top = parked ? `${document.body.offsetHeight - window.innerHeight}px` : "";
-    canvas.style.height = parked ? `${window.innerHeight}px` : "";
+    fitCanvas(parked);
     const l = layout();
     const height = window.innerHeight;
     const inHand = (i) => i === held && (stroke || (pointer.type === "mouse" && pointer.moved > 4));
@@ -958,6 +986,9 @@
       crayon.group.scale.setScalar(l.radius);
     });
 
+    // Keep y >= the page's bottom edge for any box that is fully put away.
+    three.clips.crayons.constant = progress === 0 && !open ? l.pageBelow : 1e6;
+    three.clips.sponge.constant = spongeProgress === 0 && !spongeOpen ? l.pageBelow : 1e6;
     three.renderer.render(three.scene, three.camera);
     // Keep going while it is out or on its way; hidden, one frame per scroll will do.
     // (One more frame once everything is put away, to draw it parked.)
