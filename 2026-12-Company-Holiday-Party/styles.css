@@ -246,11 +246,13 @@ button:disabled { opacity: 0.6; cursor: wait; }
   --u: calc(100cqw / 276);
   transform: skewY(8.8deg);
   transform-origin: top left;
+  /* headroom for the top card to pop out into */
+  margin-top: calc(66 * var(--u));
   margin-bottom: calc(46 * var(--u));
   filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.4));
 }
 
-.rack-top, .rack-base, .slot, .slot::after { background: center / 100% 100% no-repeat; }
+.rack-top, .rack-base, .slot { background: center / 100% 100% no-repeat; }
 .rack-top { height: calc(60 * var(--u)); background-image: url("assets/rack-top.png"); }
 .rack-base { height: calc(323 * var(--u)); background-image: url("assets/rack-base.png"); }
 
@@ -262,19 +264,17 @@ button:disabled { opacity: 0.6; cursor: wait; }
   background-image: url("assets/rack-slot.png");
 }
 
-/* The pocket's front face, drawn again over the card so the card sits inside. */
-.slot::after {
-  content: "";
+/* The mask that makes a card look like it is inside its pocket: everything
+   below the pocket's front lip is cut away, however far the card is pushed in
+   or pulled out. It reaches wide and far upward so a card can fly in. */
+.well {
   position: absolute;
   inset: 0;
-  background-image: url("assets/rack-slot.png");
-  clip-path: polygon(0 1%, 30% 1%, 30.8% 46%, 80.5% 46%, 81.2% 8%, 100% 8%, 100% 100%, 0 100%);
-  pointer-events: none;
+  clip-path: polygon(-50% -20000%, 150% -20000%, 150% 8%, 81.2% 8%, 80.5% 46%, 30.8% 46%, 30% 1%, -50% 1%);
 }
 
 .slot-number {
   position: absolute;
-  z-index: 1;
   left: calc(24 * var(--u));
   top: calc(13 * var(--u));
   width: calc(52 * var(--u));
@@ -282,37 +282,67 @@ button:disabled { opacity: 0.6; cursor: wait; }
   font-size: calc(13 * var(--u));
   line-height: calc(20 * var(--u));
   text-align: center;
+  pointer-events: none;
 }
 
+/* A full-length card. At rest only its top shows above the lip; .out pops it
+   straight up so the message to the boss can be read. */
 .timecard {
   position: absolute;
   left: calc((17 + var(--nudge, 0)) * var(--u));
   top: calc(-13 * var(--u));
   width: calc(218 * var(--u));
-  height: calc(56 * var(--u));
-  padding: calc(4 * var(--u)) calc(6 * var(--u)) 0 calc(72 * var(--u));
+  height: calc(210 * var(--u));
+  padding: calc(4 * var(--u)) calc(6 * var(--u)) 0;
   background: var(--card);
   border-top: calc(3 * var(--u)) solid #b9382f;
   box-shadow: 0 0 calc(3 * var(--u)) rgba(0, 0, 0, 0.5);
-  transform: rotate(var(--tilt, 0deg));
+  transform: translateY(var(--lift, 0px)) rotate(var(--tilt, 0deg));
+  transition: transform 260ms cubic-bezier(0.3, 1.5, 0.5, 1), opacity 150ms ease-out;
   color: var(--ink);
-  white-space: nowrap;
+  cursor: pointer;
 }
+
+.timecard.out { --lift: calc(-112 * var(--u)); }
+.timecard:focus-visible { outline: calc(2 * var(--u)) solid #fff; outline-offset: calc(-2 * var(--u)); }
 
 /* A freshly filed card stays hidden until the filing animation flies it in. */
 .timecard.pre { opacity: 0; }
 
-.timecard { cursor: pointer; }
-.timecard:focus-visible { outline: calc(2 * var(--u)) solid #fff; outline-offset: calc(-2 * var(--u)); }
-.timecard.pulled { visibility: hidden; }
+.timecard-head {
+  height: calc(29 * var(--u));
+  padding-left: calc(66 * var(--u));
+  white-space: nowrap;
+}
 
-.timecard span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.timecard-head span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .timecard-name { font-size: calc(12.5 * var(--u)); line-height: calc(15 * var(--u)); }
 .timecard-role { font-size: calc(8.5 * var(--u)); line-height: calc(10 * var(--u)); color: var(--ink-soft); }
 
+.timecard-memo { padding-top: calc(4 * var(--u)); border-top: calc(1.5 * var(--u)) solid var(--ink); }
+
+.memo-label {
+  display: block;
+  font-size: calc(7 * var(--u));
+  line-height: calc(9 * var(--u));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.memo-text {
+  display: block;
+  max-height: calc(75 * var(--u));
+  overflow: hidden;
+  font-size: calc(9.5 * var(--u));
+  line-height: calc(12.5 * var(--u));
+  overflow-wrap: anywhere;
+}
+
 /* ── Filing animation ───────────────────────────────────────────────────── */
-/* On RSVP a copy of the paper card tips back in 3D and flies into its pocket
-   (js/rsvp.js sets the transforms); then the rack rises to the top. */
+/* On RSVP the paper card tips back in 3D and dissolves while its time card
+   flies to the rack and slides down into the pocket (js/rsvp.js sets the
+   transforms); then the rack rises to the top. */
 
 .card[hidden] { display: none; }
 
@@ -322,13 +352,10 @@ button:disabled { opacity: 0.6; cursor: wait; }
   margin: 0;
   overflow: hidden;
   pointer-events: none;
-  transform-origin: top left;
-  clip-path: inset(0 0 0 0);
-  will-change: transform, clip-path;
+  will-change: transform;
   transition:
     transform var(--fly, 700ms) cubic-bezier(0.16, 1, 0.3, 1),
-    clip-path var(--fly, 700ms) cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 260ms ease-out;
+    opacity 320ms ease-out;
 }
 
 /* Overshoots past the top and settles: the firm bounce. */
@@ -355,76 +382,3 @@ button:disabled { opacity: 0.6; cursor: wait; }
 
 .text-button:hover { background: none; color: #fff; }
 .text-button:focus-visible { outline-color: currentColor; }
-
-/* ── Pulled card ────────────────────────────────────────────────────────── */
-/* Clicking a card in the rack pulls it out: js/rsvp.js starts this panel on
-   top of the pocket and lets it ease out to the middle of the screen. */
-
-.pull-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  background: rgba(20, 19, 17, 0.6);
-  opacity: 0;
-  transition: opacity 300ms ease-out;
-}
-
-.pull-backdrop.open { opacity: 1; }
-
-.pulled-card {
-  position: fixed;
-  z-index: 21;
-  left: 50%;
-  top: 50%;
-  width: min(86vw, 340px);
-  max-height: 86vh;
-  overflow: auto;
-  padding: 0 0 22px;
-  background: var(--card);
-  border-top: 10px solid #b9382f;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
-  transform: translate(-50%, -50%);
-  transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.pulled-card .logo { width: 92px; margin-top: 18px; }
-
-.pulled-card dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 12px 8px;
-  margin: 18px 18px 0;
-  font-size: 0.9rem;
-}
-
-.pulled-card dt { align-self: end; }
-
-.pulled-card dd {
-  margin: 0;
-  min-height: 1.5em;
-  padding: 0 2px;
-  border-bottom: 2px solid var(--ink);
-  font-size: 1.05rem;
-  overflow-wrap: anywhere;
-}
-
-.pulled-card h3 {
-  margin: 20px 0 0;
-  padding: 12px 18px 6px;
-  border-top: 2px solid var(--ink);
-  font-size: 0.9rem;
-  font-weight: normal;
-}
-
-.pulled-card .boss-message {
-  margin: 0 18px;
-  min-height: 56px;
-  background: repeating-linear-gradient(transparent 0 26px, var(--ink) 26px 28px);
-  font: 1.05rem/28px var(--type);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.pulled-card .boss-message.none { color: var(--ink-soft); }
-.pulled-card .text-button { margin-top: 18px; }
-.pulled-card .text-button:hover { color: var(--ink-soft); }

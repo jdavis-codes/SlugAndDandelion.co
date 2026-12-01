@@ -21,51 +21,47 @@
     statusEl.classList.toggle("error", Boolean(isError));
   }
 
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
   // One rack pocket. With an RSVP it holds a time card; without, it stays empty.
   function slot(number, rsvp, entering) {
-    const li = document.createElement("li");
-    li.className = "slot";
-
-    const tab = document.createElement("span");
-    tab.className = "slot-number";
-    tab.textContent = String(number).padStart(2, "0");
+    const li = el("li", "slot");
+    const tab = el("span", "slot-number", String(number).padStart(2, "0"));
     tab.setAttribute("aria-hidden", "true");
     li.append(tab);
-
-    if (rsvp) {
-      const card = document.createElement("div");
-      card.className = entering ? "timecard pre" : "timecard";
-      // Each card sits a little crooked, the same way every visit.
-      card.style.setProperty("--tilt", `${((number * 37) % 9 - 4) * 0.3}deg`);
-      card.style.setProperty("--nudge", `${((number * 53) % 7) - 3}`);
-
-      card.setAttribute("role", "button");
-      card.tabIndex = 0;
-      card.setAttribute("aria-label", `Pull ${rsvp.name}'s card`);
-      card.addEventListener("click", () => pullCard(card, number, rsvp));
-      card.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          pullCard(card, number, rsvp);
-        }
-      });
-
-      const name = document.createElement("span");
-      name.className = "timecard-name";
-      name.textContent = rsvp.guests ? `${rsvp.name} +${rsvp.guests}` : rsvp.name;
-      card.append(name);
-
-      const role = [rsvp.position, rsvp.dept].filter(Boolean).join(", ");
-      if (role) {
-        const roleEl = document.createElement("span");
-        roleEl.className = "timecard-role";
-        roleEl.textContent = role;
-        card.append(roleEl);
-      }
-      li.append(card);
-    } else {
+    if (!rsvp) {
       li.classList.add("empty");
+      return li;
     }
+
+    const card = el("div", entering ? "timecard pre" : "timecard");
+    // Each card sits a little crooked, the same way every visit.
+    card.style.setProperty("--tilt", `${((number * 37) % 9 - 4) * 0.3}deg`);
+    card.style.setProperty("--nudge", `${((number * 53) % 7) - 3}`);
+    card.tabIndex = 0;
+
+    const head = el("div", "timecard-head");
+    head.append(el("span", "timecard-name", rsvp.guests ? `${rsvp.name} +${rsvp.guests}` : rsvp.name));
+    const role = [rsvp.position, rsvp.dept].filter(Boolean).join(", ");
+    if (role) head.append(el("span", "timecard-role", role));
+
+    const memo = el("div", "timecard-memo");
+    memo.append(el("span", "memo-label", "Message to the boss"));
+    memo.append(el("span", "memo-text", rsvp.boss_message || "Nothing to report."));
+
+    card.append(head, memo);
+    card.addEventListener("focus", () => popOut(card));
+    card.addEventListener("blur", () => popOut(null));
+
+    // The well is the mask that hides whatever part of the card is in the pocket.
+    const well = el("div", "well");
+    well.append(card);
+    li.append(well);
     return li;
   }
 
@@ -93,90 +89,50 @@
     }
   }
 
-  // ── Pulling a card out of the rack ─────────────────────────────────────────
+  // ── Popping cards up out of the rack ──────────────────────────────────────
+  // Run the pointer (or a finger) down the rack and each card juts straight up
+  // out of its pocket in turn.
 
-  function el(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text != null) node.textContent = text;
-    return node;
+  const rackEl = document.querySelector(".rack-inner");
+  const SLOPE = Math.tan((parseFloat(RACK_SKEW) * Math.PI) / 180);
+  let popped = null;
+  let lastPointerType = "mouse";
+
+  function popOut(card) {
+    if (card === popped) return;
+    if (popped) popped.classList.remove("out");
+    popped = card && !card.classList.contains("pre") ? card : null;
+    if (popped) popped.classList.add("out");
   }
 
-  // Where the big card has to sit to look like it is still in its pocket.
-  function pocketTransform(source, panel) {
-    const from = source.getBoundingClientRect();
-    const dx = from.left + from.width / 2 - window.innerWidth / 2;
-    const dy = from.top + from.height / 2 - window.innerHeight / 2;
-    const scale = from.width / panel.offsetWidth;
-    return `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) skewY(${RACK_SKEW}) scale(${scale})`;
+  // Which pocket's card the pointer is over, going by rows so that a popped
+  // card never blocks the way to the cards it covers.
+  function cardAt(event) {
+    const box = rackEl.getBoundingClientRect();
+    const u = rackEl.clientWidth / 276;
+    const x = event.clientX - box.left;
+    const y = event.clientY - box.top - x * SLOPE - 60 * u; // undo the skew; skip the top cap
+    const li = listEl.children[Math.floor((y + 13 * u) / (45 * u))];
+    const card = li && li.querySelector(".timecard");
+    if (card) return card;
+    // Above or below the rows: keep a popped card up while the pointer is on it.
+    return popped && popped.contains(event.target) ? popped : null;
   }
 
-  let pulled = null;
-
-  function pullCard(source, number, rsvp) {
-    if (pulled || source.classList.contains("pre")) return;
-    const animate = !reducedMotion();
-
-    const backdrop = el("div", "pull-backdrop");
-    const panel = el("div", "pulled-card");
-    panel.setAttribute("role", "dialog");
-    panel.setAttribute("aria-modal", "true");
-    panel.setAttribute("aria-label", `${rsvp.name}'s card`);
-
-    panel.append(el("div", "logo"));
-    const list = el("dl");
-    for (const [label, value] of [
-      ["No.", String(number).padStart(2, "0")],
-      ["Name", rsvp.guests ? `${rsvp.name} +${rsvp.guests}` : rsvp.name],
-      ["Position", rsvp.position || ""],
-      ["Dept.", rsvp.dept || ""],
-    ]) {
-      list.append(el("dt", "", label), el("dd", "", value));
-    }
-    panel.append(list);
-    panel.append(el("h3", "", "Message to the Boss"));
-    panel.append(el("p", rsvp.boss_message ? "boss-message" : "boss-message none", rsvp.boss_message || "Nothing to report."));
-    const close = el("button", "text-button", "Put it back");
-    close.type = "button";
-    panel.append(close);
-
-    document.body.append(backdrop, panel);
-    pulled = { source, panel, backdrop };
-    close.addEventListener("click", putBack);
-    backdrop.addEventListener("click", putBack);
-
-    if (animate) {
-      panel.style.transition = "none";
-      panel.style.transform = pocketTransform(source, panel);
-      panel.getBoundingClientRect(); // start from the pocket
-      panel.style.transition = "";
-      panel.style.transform = "";
-    }
-    source.classList.add("pulled");
-    backdrop.classList.add("open");
-    close.focus({ preventScroll: true });
-  }
-
-  async function putBack() {
-    if (!pulled) return;
-    const { source, panel, backdrop } = pulled;
-    pulled = null;
-    backdrop.classList.remove("open");
-    if (!reducedMotion() && source.isConnected) {
-      source.classList.remove("pulled");
-      const home = pocketTransform(source, panel);
-      source.classList.add("pulled");
-      panel.style.transform = home;
-      await wait(430);
-    }
-    source.classList.remove("pulled");
-    panel.remove();
-    backdrop.remove();
-    if (source.isConnected) source.focus({ preventScroll: true });
-  }
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") putBack();
+  rackEl.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse") popOut(cardAt(event));
+  });
+  rackEl.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse") popOut(null);
+  });
+  // Touch has no hover: tap a card to pop it, tap it again (or elsewhere) to drop it.
+  rackEl.addEventListener("click", (event) => {
+    const card = cardAt(event);
+    popOut(lastPointerType !== "mouse" && card === popped ? null : card);
+  });
+  document.addEventListener("pointerdown", (event) => {
+    lastPointerType = event.pointerType;
+    if (!rackEl.contains(event.target)) popOut(null);
   });
 
   // ── Filing animation ──────────────────────────────────────────────────────
@@ -201,9 +157,10 @@
     return ghost;
   }
 
-  // The paper card tips back, flies to its pocket and slides in.
+  // The paper card tips back and dissolves while its time card, full length
+  // the whole way, swings over to the rack and slides down into the pocket.
   async function flyIntoPocket(ghost, target) {
-    target.scrollIntoView({ block: "center", behavior: "smooth" });
+    target.closest(".slot").scrollIntoView({ block: "center", behavior: "smooth" });
     await wait(550);
 
     const from = form.getBoundingClientRect();
@@ -217,44 +174,46 @@
     form.style.visibility = "hidden";
     await nextFrame();
 
-    // Lift off: tip back in 3D.
+    // Lift off: tip back and swing sideways in 3D.
     ghost.style.setProperty("--fly", "450ms");
-    ghost.style.transform = "perspective(900px) translate3d(0, -24px, 0) rotateX(48deg) rotateZ(-5deg) skewY(0deg) scale(0.86)";
-    await wait(420);
+    ghost.style.transform = "perspective(900px) translate3d(0, -24px, 0) rotateX(46deg) rotateY(-16deg) rotateZ(-5deg) scale(0.86)";
+    await wait(360);
 
-    // From here the real name card does the flying, so the pocket's own lip
-    // is what trims it as it goes in. It starts as big as the paper card,
-    // right on top of it, and the paper copy dissolves away mid-flight.
+    // The time card starts where the paper card is, as big as it and turned
+    // the same way. (The rack is skewed, so sideways travel also shifts things
+    // vertically; the scale grows from the card's centre.)
+    const u = rackEl.clientWidth / 276;
     const rest = target.getBoundingClientRect();
     const grow = from.width / target.offsetWidth;
     const dx = from.left - rest.left;
     const dy = from.top - 24 - rest.top;
-    // The rack is skewed, so sideways travel also shifts things vertically.
-    const slope = Math.tan((parseFloat(RACK_SKEW) * Math.PI) / 180);
     const tx = dx + ((grow - 1) * target.offsetWidth) / 2;
-    const ty = dy - dx * slope + ((grow - 1) * target.offsetHeight) / 2;
-    const tilt = "rotate(var(--tilt, 0deg))";
+    const ty = dy - dx * SLOPE + ((grow - 1) * target.offsetHeight) / 2;
+    const pose = (x, y, turn, size) => `perspective(800px) translate3d(${x}px, ${y}px, 0) ${turn} scale(${size})`;
     target.style.transition = "none";
-    target.style.transform = `translate(${tx}px, ${ty}px) scale(${grow}) ${tilt}`;
+    target.style.transform = pose(tx, ty, "rotateX(42deg) rotateY(-30deg) rotateZ(-7deg)", grow);
     await nextFrame();
 
-    target.style.transition = "transform 950ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease-out";
-    target.style.transform = `translate(0px, 0px) scale(1) ${tilt}`;
+    // Swing round to hover just above the pocket, flat against the rack.
+    const above = -(target.offsetHeight - 8 * u);
+    target.style.transition = "transform 850ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease-out";
+    target.style.transform = pose(0, above, "rotateX(0deg) rotateY(0deg) rotateZ(0deg)", 1);
     target.classList.remove("pre");
-
-    // The paper copy follows the same path, shrinking, and fades out.
-    const scale = rest.width / from.width;
-    ghost.style.setProperty("--fly", "950ms");
-    ghost.style.transform =
-      `perspective(900px) translate3d(${rest.left - from.left}px, ${rest.top - from.top}px, 0) ` +
-      `rotateX(0deg) rotateZ(0deg) skewY(${RACK_SKEW}) scale(${scale})`;
-    ghost.style.clipPath = `inset(0 0 ${Math.max(0, from.height - rest.height / scale)}px 0)`;
+    ghost.style.setProperty("--fly", "700ms");
+    ghost.style.transform = "perspective(900px) translate3d(0, 30px, 0) rotateX(62deg) rotateY(-26deg) rotateZ(-8deg) scale(0.72)";
     ghost.style.opacity = "0";
+    await wait(760);
 
-    await wait(980);
+    // Slide down into the pocket; the well's mask hides what goes in.
+    target.style.transition = "transform 700ms cubic-bezier(0.16, 1, 0.3, 1)";
+    target.style.transform = pose(0, 0, "rotateX(0deg) rotateY(0deg) rotateZ(var(--tilt, 0deg))", 1);
+    await wait(730);
+
     ghost.remove();
-    target.style.transition = "";
+    target.style.transition = "none";
     target.style.transform = "";
+    target.getBoundingClientRect();
+    target.style.transition = "";
   }
 
   // The form is done with: tuck it away and bring the rack up to the top.
