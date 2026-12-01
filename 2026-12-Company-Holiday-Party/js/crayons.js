@@ -262,8 +262,8 @@
   // the lid back. `progress` runs 0 (hidden) to 1 (open); `view` is the pose.
   const RISE = 3400; // milliseconds to come up and open: unhurried
   const SINK = 1500; // and to go back
-  const LID_SHUT = Math.PI / 2;
-  const LID_OPEN = -1.0;
+  const LID_SHUT = 0;
+  const LID_OPEN = -1.75; // thrown right back
   const HIDDEN_ROLL = 0.35;
   let progress = 0;
   const view = { x: 0, y: 0, roll: HIDDEN_ROLL, tip: 0.12, yaw: 0, lid: LID_SHUT, opening: true };
@@ -317,7 +317,7 @@
     const gap = (width - 12) / (PER_ROW + 1);
     const radius = gap * 0.45;
     const height = width / 2.56; // the front panel photo's shape
-    const back = width / 1.74; // the back panel is taller: the lid closes down onto the front
+    const back = width / 1.74; // how tall the box is with its lid shut
     const depth = gap * 3;
     const step = gap * 0.6; // the back tier stands this much higher
     const l = { width, height, back, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.34 };
@@ -350,7 +350,8 @@
     const back = i >= PER_ROW;
     return project(
       acrossOf((i % PER_ROW) + 0.5, l),
-      4 + LENGTH * l.radius + (back ? l.step : 0) + raise,
+      // Seated low enough that the lid swings clear of the tips.
+      LENGTH * l.radius - l.gap * 1.5 + (back ? l.step : 0) + raise,
       back ? -l.depth / 4 : l.depth / 4,
       l
     );
@@ -418,11 +419,13 @@
       texture.colorSpace = THREE.SRGBColorSpace;
       return texture;
     };
-    const [labels, front, back, lidStrip, white] = await Promise.all([
+    const [labels, front, back, lidFront, lidBack, lidInside, white] = await Promise.all([
       photo("crayons.webp"),
       photo("crayon-box-front.webp"),
       photo("crayon-box-back.webp"),
       photo("crayon-box-lid.webp"),
+      photo("crayon-box-lid-back.webp"),
+      photo("crayon-box-lid-inside.webp"),
       photo("paper-card.webp"),
     ]);
 
@@ -452,13 +455,16 @@
       rightInside: panel(inside),
       tierDivider: panel(brown),
       dividers: [panel(brown), panel(brown)],
-      // The lid: its top, the front lip that comes down to meet the front
-      // panel, and the two corner ears. White inside, printed outside.
+      // The lid is a cap hinged on the top edge of the back panel: a back
+      // wall, a top, a front lip and two ears. Printed outside; inside it is
+      // white paper, with years of crayon marks under the top.
       lidHinge,
-      lidTop: panel(inside, lidHinge),
-      lidTopOutside: panel(yellow, lidHinge),
-      lidLip: panel(inside, lidHinge),
-      lidLipOutside: panel(card(lidStrip, 0xffffff, THREE.FrontSide), lidHinge),
+      lidBack: panel(card(lidBack, 0xffffff, THREE.FrontSide), lidHinge),
+      lidBackInside: panel(inside, lidHinge),
+      lidTop: panel(yellow, lidHinge),
+      lidTopInside: panel(card(lidInside, 0xffffff, THREE.DoubleSide), lidHinge),
+      lidLip: panel(card(lidFront, 0xffffff, THREE.FrontSide), lidHinge),
+      lidLipInside: panel(inside, lidHinge),
       lidEars: [panel(inside, lidHinge), panel(inside, lidHinge)],
     };
     scene.add(boxGroup);
@@ -551,8 +557,8 @@
     const { width: w, height: h, depth: d } = l;
     place(b.front, 0, h / 2, d / 2, 0, w, h);
     place(b.frontInside, 0, h / 2, d / 2 - 0.6, 0, w, h);
-    place(b.back, 0, l.back / 2, -d / 2, Math.PI, w, l.back);
-    place(b.backInside, 0, l.back / 2, -d / 2 + 0.6, 0, w, l.back);
+    place(b.back, 0, h / 2, -d / 2, Math.PI, w, h);
+    place(b.backInside, 0, h / 2, -d / 2 + 0.6, 0, w, h);
     place(b.left, -w / 2, h / 2, 0, -Math.PI / 2, d, h);
     place(b.leftInside, -w / 2 + 0.6, h / 2, 0, Math.PI / 2, d, h);
     place(b.right, w / 2, h / 2, 0, Math.PI / 2, d, h);
@@ -561,18 +567,21 @@
     const tierHeight = h * 0.86 + l.step;
     place(b.tierDivider, 0, tierHeight / 2, 0, 0, w, tierHeight);
     [5.25, 11.75].forEach((column, n) => place(b.dividers[n], acrossOf(column - (n ? 0.5 : 0), l), (h * 0.94) / 2, 0, Math.PI / 2, d, h * 0.94));
-    // The lid is hinged along the top of the back panel.
+    // The lid, hinged along the top edge of the back panel, below the crayon
+    // tips. Shut, its walls stand on the box's and its top covers the crayons.
     const lip = l.back - h;
-    b.lidHinge.position.set(0, l.back, -d / 2);
+    b.lidHinge.position.set(0, h, -d / 2);
     b.lidHinge.rotation.x = view.lid;
-    place(b.lidTop, 0, d / 2, 0.6, 0, w, d);
-    place(b.lidTopOutside, 0, d / 2, 0, Math.PI, w, d);
-    place(b.lidLip, 0, d - 0.6, lip / 2, 0, w, lip);
-    b.lidLip.rotation.x = Math.PI / 2;
-    place(b.lidLipOutside, 0, d, lip / 2, 0, w, lip);
-    b.lidLipOutside.rotation.x = -Math.PI / 2;
-    b.lidEars.forEach((ear, n) => place(ear, (n ? 1 : -1) * (w / 2), d / 2, lip / 2, Math.PI / 2, lip, d));
-    ui.style.height = `${Math.round(l.rest + (l.back + d) * Math.cos(TIP) + (d / 2 + lip) * Math.sin(TIP) + 30)}px`;
+    place(b.lidBack, 0, lip / 2, 0, Math.PI, w, lip);
+    place(b.lidBackInside, 0, lip / 2, 0.6, 0, w, lip);
+    place(b.lidTop, 0, lip, d / 2, 0, w, d);
+    b.lidTop.rotation.x = -Math.PI / 2;
+    place(b.lidTopInside, 0, lip - 0.6, d / 2, 0, w, d);
+    b.lidTopInside.rotation.x = Math.PI / 2;
+    place(b.lidLip, 0, lip / 2, d, 0, w, lip);
+    place(b.lidLipInside, 0, lip / 2, d - 0.6, 0, w, lip);
+    b.lidEars.forEach((ear, n) => place(ear, (n ? 1 : -1) * (w / 2), lip / 2, d / 2, Math.PI / 2, d, lip));
+    ui.style.height = `${Math.round(slotOf(PER_ROW, l, 0).y + (d + lip) * 0.75 + 20)}px`;
 
     // The eraser: on the rim, or flat under the pointer when it is in hand.
     const sponge = held === ERASER && inHand(ERASER) ? { x: pointer.x, y: height - pointer.y, z: 1500 } : eraserRest(l);
