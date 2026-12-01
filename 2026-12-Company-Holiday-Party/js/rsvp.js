@@ -331,6 +331,28 @@
     return null;
   }
 
+  // The pocket whose mouth (its front lip) is nearest a point on screen,
+  // if any is within about a pocket's height of it.
+  function pocketNearest(clientX, clientY) {
+    const box = rackEl.getBoundingClientRect();
+    const u = rackEl.clientWidth / PHOTO_WIDTH;
+    const x = (clientX - box.left) / u;
+    const y = (clientY - box.top) / u;
+    let best = null;
+    let nearest = 40;
+    for (const li of listEl.children) {
+      const at = intoSlot(li.frame, x - li.frame.x, y - li.frame.y);
+      if (at.x < 0 || at.x > PHOTO_WIDTH) continue;
+      const lip = at.x < PHOTO_WIDTH * 0.308 ? 0.5 : 20.7;
+      const distance = Math.abs(at.y - lip);
+      if (distance < nearest) {
+        nearest = distance;
+        best = li;
+      }
+    }
+    return best;
+  }
+
   function cardAt(event) {
     const li = slotAt(event.clientX, event.clientY);
     if (li) return li.querySelector(".timecard");
@@ -438,6 +460,7 @@
       float.style.height = `${drag.card.offsetHeight}px`;
       float.style.transform = `matrix(1, ${frame.slope}, ${frame.lean * frame.scale}, ${frame.scale}, 0, 0)`;
       float.style.setProperty("--u", `${rackEl.clientWidth / PHOTO_WIDTH}px`);
+      drag.frame = frame;
       drag.grabX = drag.x - box.left;
       drag.grabY = drag.y - box.top;
       document.body.append(float);
@@ -450,7 +473,14 @@
     event.preventDefault();
     drag.float.style.left = `${event.clientX - drag.grabX}px`;
     drag.float.style.top = `${event.clientY - drag.grabY}px`;
-    const li = slotAt(event.clientX, event.clientY);
+    // A card goes in bottom first, so the pocket it drops into is the one
+    // whose mouth is nearest the bottom edge of the card being carried.
+    const { frame } = drag;
+    const w = drag.float.offsetWidth;
+    const h = drag.float.offsetHeight;
+    const left = event.clientX - drag.grabX;
+    const top = event.clientY - drag.grabY;
+    const li = pocketNearest(left + w / 2 + frame.lean * frame.scale * h, top + frame.slope * (w / 2) + frame.scale * h);
     const free = li && (!li.querySelector(".timecard") || li.contains(drag.card)) ? li : null;
     if (free !== drag.over) {
       if (drag.over) drag.over.classList.remove("target");
