@@ -812,8 +812,10 @@
   // away over the bottom of the window, softly enough that it doesn't matter
   // if the fade trails a scroll by a frame.
   const FEATHER = 180;
+  // (Not on sideways phones: there the bottom toolbar goes away and the boxes
+  // sit off to the side, so there's nothing to hide.)
   function featherPage(parked) {
-    if (parked) {
+    if (parked || (window.innerWidth > window.innerHeight * 1.25 && window.innerWidth < 760)) {
       pageEl.style.webkitMaskImage = pageEl.style.maskImage = "";
       return;
     }
