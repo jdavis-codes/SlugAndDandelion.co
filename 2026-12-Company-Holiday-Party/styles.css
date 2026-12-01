@@ -56,16 +56,24 @@ main {
   border-radius: 22px 22px 3px 3px;
   box-shadow: 0 1px 0 var(--sleeve-edge), 0 8px 14px rgba(0, 0, 0, 0.35);
   color: var(--ink-soft);
+  font-weight: bold;
   text-align: center;
+  container-type: inline-size; /* so the title can scale to its width */
 }
 
 .sleeve .logo { width: 170px; color: var(--ink); }
 
 .sleeve h1 {
   margin: 20px 0 22px;
-  font-size: clamp(1.45rem, 7.4vw, 2rem);
-  font-weight: normal;
+  /* One line, underlined, scaled to span nearly the envelope's full width
+     (the title is about 11.7 times as wide as its font size). */
+  font-size: 8.2cqi;
+  font-weight: bold;
   line-height: 1.1;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 
 .sleeve p {
