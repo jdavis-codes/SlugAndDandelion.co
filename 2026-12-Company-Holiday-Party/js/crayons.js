@@ -190,8 +190,8 @@
     // The pad is held by its corner, so it rubs a little in from the
     // pointer, under the pad itself, turning as the pad swings.
     const roll = sponge.pad ? sponge.pad.roll : 0;
-    const clientX = event.clientX + 24 * (Math.cos(roll) - Math.sin(roll));
-    const clientY = event.clientY - 24 * (Math.sin(roll) + Math.cos(roll));
+    const clientX = event.clientX + 24 * (Math.cos(roll) + Math.sin(roll));
+    const clientY = event.clientY + 24 * (Math.cos(roll) - Math.sin(roll));
     const [x, y] = wallPoint({ clientX, clientY });
     let changed = false;
     const next = [];
@@ -466,10 +466,16 @@
   ui.addEventListener("pointerleave", () => (hover = -1));
   ui.addEventListener("click", (event) => {
     if (event.target !== ui) return;
+    // The eraser box's corner can peek out in front of the crayons: it wins.
+    if (!spongeOpen && within(eraserBox, event)) return setSpongeOpen(true);
     const index = crayonAt(event.clientX, event.clientY);
     if (index === -2) setOpen(false); // click the box to put everything away
     else if (index >= 0) pick(index === held ? -1 : index); // click a crayon again to put it back
   });
+  const within = (element, event) => {
+    const r = element.getBoundingClientRect();
+    return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+  };
 
   async function build() {
     const THREE = await import(asset("vendor/three.module.min.js"));
@@ -709,6 +715,9 @@
     b.lidEars.forEach((ear, n) => place(ear, (n ? 1 : -1) * (w / 2), lip / 2, d / 2, (n ? 1 : -1) * (Math.PI / 2), d, lip));
     b.lidEarsInside.forEach((ear, n) => place(ear, (n ? 1 : -1) * (w / 2 - 0.6), lip / 2, d / 2, Math.PI / 2, d, lip));
     ui.style.height = `${Math.round(slotOf(PER_ROW, l, 0).y + (d + lip) * 0.75 + 20)}px`;
+    // Only as wide as the box, so the wall either side stays free to draw on.
+    ui.style.left = `${Math.max(0, Math.round(l.centre - w / 2 - 24))}px`;
+    ui.style.width = `${Math.round(Math.min(window.innerWidth, w + 48))}px`;
 
     // The box of erasers: up from the other corner, then the pad slides out.
     spongeProgress = Math.min(1, Math.max(0, spongeProgress + (spongeOpen ? dt * 1000 / SPONGE_OPEN : -dt * 1000 / SPONGE_SHUT)));
@@ -760,12 +769,12 @@
       yaw,
       roll,
     };
-    // In hand, the pad is held by its bottom left corner, right where it
+    // In hand, the pad is held by its top left corner, right where it
     // rubs, and scrubbing swings it back and forth about that corner. The
     // pose below is of that corner; the pad's middle is worked out from it.
     const { Vector3, Euler } = three.THREE;
     const [padW, padH, padD] = S.pad;
-    const corner = new Vector3(padW / 2, padH / 2, -padD / 2); // from the corner to the middle
+    const corner = new Vector3(padW / 2, -padH / 2, -padD / 2); // from the corner to the middle
     const middleFrom = (pose) => corner.clone().applyEuler(new Euler(pose.tip, pose.yaw, pose.roll, "ZXY"));
     const scrub = stroke && stroke.erase ? Math.sin(now / 70) * 0.5 : 0;
     let want;
