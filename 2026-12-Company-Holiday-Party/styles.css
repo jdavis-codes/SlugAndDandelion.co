@@ -56,6 +56,7 @@ main {
   border-radius: 22px 22px 3px 3px;
   box-shadow: 0 1px 0 var(--sleeve-edge), 0 8px 14px rgba(0, 0, 0, 0.35);
   color: var(--ink-soft);
+  font-weight: bold;
   text-align: center;
 }
 
@@ -63,9 +64,14 @@ main {
 
 .sleeve h1 {
   margin: 20px 0 22px;
-  font-size: clamp(1.45rem, 7.4vw, 2rem);
-  font-weight: normal;
+  /* One line, underlined, sized to fit the envelope on any phone. */
+  font-size: clamp(1rem, 5.6vw, 1.45rem);
+  font-weight: bold;
   line-height: 1.1;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 
 .sleeve p {
