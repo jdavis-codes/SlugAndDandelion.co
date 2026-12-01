@@ -515,11 +515,11 @@ footer a:hover { color: var(--ink-soft); }
    hand you can scribble on the wall and on your own card. */
 
 #wall-scribbles {
-  position: fixed;
-  inset: 0;
+  position: absolute; /* the full height of the page: it scrolls with it */
+  left: 0;
+  top: 0;
   z-index: 0;
   width: 100%;
-  height: 100%;
   pointer-events: none;
   opacity: 0.9;
 }
@@ -596,6 +596,13 @@ body.crayon-open .crayon-nook, body.eraser-open .eraser-nook { display: none; }
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+/* Put away: parked at the bottom of the page (js/crayons.js sets top). */
+#crayon-scene.parked {
+  position: absolute;
+  inset: auto;
+  left: 0;
 }
 
 /* With a crayon in hand, drags draw instead of scrolling or selecting. */

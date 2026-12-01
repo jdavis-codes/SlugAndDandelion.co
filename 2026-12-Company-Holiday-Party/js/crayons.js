@@ -76,50 +76,70 @@
     return ctx.createPattern(tile, "repeat");
   })();
 
+  // The wall canvas covers the whole page and scrolls with it, so the
+  // browser moves it itself; it is only redrawn when the drawings change.
   let scale = 1;
   function sizeWall() {
-    scale = Math.min(window.devicePixelRatio || 1, 2);
-    wall.width = Math.round(window.innerWidth * scale);
-    wall.height = Math.round(window.innerHeight * scale);
+    const width = document.documentElement.clientWidth;
+    const height = document.body.offsetHeight;
+    // Keep within the canvas size phones allow (about 16 million pixels).
+    scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(15e6 / Math.max(1, width * height)));
+    wall.style.height = `${height}px`;
+    wall.width = Math.round(width * scale);
+    wall.height = Math.round(height * scale);
     drawWall();
   }
 
-  function drawWall() {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    const dx = document.documentElement.clientWidth / 2;
-    const dy = -window.scrollY;
+  // Redraw a horizontal band of the page (all of it if none is given).
+  function drawWall(band) {
+    const width = document.documentElement.clientWidth;
+    const top = band ? Math.max(0, band.top) : 0;
+    const bottom = band ? band.bottom : wall.height / scale;
+    const dx = width / 2;
+    ctx.save();
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+    ctx.beginPath();
+    ctx.rect(0, top, width, bottom - top);
+    ctx.clip();
+    ctx.clearRect(0, top, width, bottom - top);
     ctx.globalCompositeOperation = "source-over";
     ctx.lineCap = ctx.lineJoin = "round";
     ctx.lineWidth = 7;
     for (const s of wallStrokes) {
-      if (s.b < -dy - 20 || s.t > -dy + height + 20) continue; // off screen
+      if (s.b < top - 10 || s.t > bottom + 10) continue;
       ctx.strokeStyle = s.c;
       ctx.beginPath();
-      ctx.moveTo(s.p[0] + dx, s.p[1] + dy);
-      for (let i = 2; i < s.p.length; i += 2) ctx.lineTo(s.p[i] + dx, s.p[i + 1] + dy);
-      if (s.p.length < 4) ctx.lineTo(s.p[0] + dx + 0.1, s.p[1] + dy);
+      ctx.moveTo(s.p[0] + dx, s.p[1]);
+      for (let i = 2; i < s.p.length; i += 2) ctx.lineTo(s.p[i] + dx, s.p[i + 1]);
+      if (s.p.length < 4) ctx.lineTo(s.p[0] + dx + 0.1, s.p[1]);
       ctx.stroke();
     }
     ctx.globalCompositeOperation = "destination-out";
     ctx.fillStyle = grain;
-    ctx.translate(dx % 128, dy % 128); // keep the grain stuck to the wall
-    ctx.fillRect(-128, -128, width + 256, height + 256);
+    ctx.translate(dx % 128, 0); // keep the grain stuck to the wall
+    ctx.fillRect(-128, top - 128, width + 256, bottom - top + 256);
+    ctx.restore();
   }
 
-  let wallQueued = false;
-  function queueWall() {
-    if (wallQueued) return;
-    wallQueued = true;
+  // Redraw soon: the band around one stroke, or everything.
+  let wallQueued = null;
+  function queueWall(stroke) {
+    const band = stroke ? { top: stroke.t - 12, bottom: stroke.b + 12 } : null;
+    if (wallQueued) {
+      wallQueued.band = wallQueued.band && band
+        ? { top: Math.min(wallQueued.band.top, band.top), bottom: Math.max(wallQueued.band.bottom, band.bottom) }
+        : null;
+      return;
+    }
+    wallQueued = { band };
     requestAnimationFrame(() => {
-      wallQueued = false;
-      drawWall();
+      const { band } = wallQueued;
+      wallQueued = null;
+      drawWall(band);
     });
   }
-  window.addEventListener("scroll", queueWall, { passive: true });
   window.addEventListener("resize", sizeWall);
+  new ResizeObserver(sizeWall).observe(document.body);
   sizeWall();
   loadWall();
 
@@ -155,7 +175,7 @@
         const p = wallPoint(event);
         stroke = { c: COLORS[held], p, t: p[1], b: p[1] };
         wallStrokes.push(stroke);
-        queueWall();
+        queueWall(stroke);
       } else {
         return;
       }
@@ -215,7 +235,7 @@
     }
     if (changed) {
       wallStrokes = next;
-      queueWall();
+      queueWall({ t: y - RUB, b: y + RUB });
     }
 
     const card = document.elementFromPoint(clientX, clientY)?.closest(".timecard");
@@ -265,7 +285,7 @@
       p.push(x, y);
       stroke.t = Math.min(stroke.t, y);
       stroke.b = Math.max(stroke.b, y);
-      queueWall();
+      queueWall({ t: y - 40, b: y + 40 }); // just around the newest bit
     }
   });
 
@@ -300,7 +320,7 @@
         .then((data) => (done.id = data.id))
         .catch(() => {
           wallStrokes = wallStrokes.filter((s) => s !== done);
-          queueWall();
+          queueWall(done);
         });
     }
   }
@@ -441,7 +461,11 @@
     if (spongeOpen) setSpongeOpen(false);
   });
   // While hidden the box is stuck to the bottom of the page, so it scrolls.
-  window.addEventListener("scroll", wake, { passive: true });
+  // Put away, the boxes are drawn on a canvas parked at the bottom of the
+  // page, which the browser scrolls itself; only once one is opened does the
+  // canvas fix to the screen and follow along in script.
+  const isParked = () => !open && !spongeOpen && progress === 0 && spongeProgress === 0;
+  new ResizeObserver(wake).observe(document.body);
   window.addEventListener("resize", wake);
   // The page doesn't wait for the crayons: they load once it has settled.
   window.addEventListener("load", () => {
@@ -466,7 +490,7 @@
     const depth = gap * 3;
     const step = gap * 0.6; // the back tier stands this much higher
     const l = { width, height, back, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.34 };
-    l.pageBelow = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+    l.pageBelow = isParked() ? 0 : document.body.offsetHeight - window.scrollY - window.innerHeight;
     // Hidden: sunk below the bottom of the page at the right, rolled so that
     // its top right corner is the only thing poking up.
     const cornerUp = (width / 2) * Math.sin(HIDDEN_ROLL) + back * Math.cos(HIDDEN_ROLL);
@@ -723,6 +747,12 @@
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    const parked = isParked();
+    const canvas = three.renderer.domElement;
+    canvas.classList.toggle("parked", parked);
+    // (The page's own height: the parked canvas must not count itself.)
+    canvas.style.top = parked ? `${document.body.offsetHeight - window.innerHeight}px` : "";
+    canvas.style.height = parked ? `${window.innerHeight}px` : "";
     const l = layout();
     const height = window.innerHeight;
     const inHand = (i) => i === held && (stroke || (pointer.type === "mouse" && pointer.moved > 4));
@@ -930,7 +960,8 @@
 
     three.renderer.render(three.scene, three.camera);
     // Keep going while it is out or on its way; hidden, one frame per scroll will do.
-    if (open || progress > 0 || spongeOpen || spongeProgress > 0) requestAnimationFrame(frame);
+    // (One more frame once everything is put away, to draw it parked.)
+    if (!parked) requestAnimationFrame(frame);
     else running = false;
   }
 })();
