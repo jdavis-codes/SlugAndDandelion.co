@@ -110,7 +110,7 @@ Commit and push — Cloudflare picks it up automatically.
 
 The build copies the current month's files to `dist/` and also copies `archive/` into `dist/archive/` so the gallery stays accessible at `/archive/archive.html`.
 
-`build.sh` also writes `dist/_headers` for Cloudflare Pages so all deployed files are served with no-cache headers (`/*`), ensuring browsers fetch fresh documents and assets after each deploy.
+`build.sh` also writes `dist/_headers` for Cloudflare Pages so deployed files are served with no-cache headers (`/*`), ensuring browsers fetch fresh documents after each deploy. The one exception is the current site's `/assets/*`, which is cached for a year: reference those files with `?v=__ASSET_VERSION__` (in HTML or CSS) so each deploy gets fresh URLs.
 
 ---
 
