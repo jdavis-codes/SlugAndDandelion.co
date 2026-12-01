@@ -510,6 +510,9 @@
     const pose = (x, y, turn, size) => `perspective(800px) translate3d(${x}px, ${y}px, 0) ${turn} scale(${size})`;
     target.style.transition = "none";
     target.style.transform = pose(tx, ty, "rotateX(42deg) rotateY(-30deg) rotateZ(-7deg)", grow);
+    // The pocket's mask only reaches a little way up; lift it for the flight.
+    const well = target.closest(".well");
+    well.style.clipPath = "none";
     await nextFrame();
 
     // Swing round to hover just above the pocket, flat against the rack.
@@ -523,6 +526,7 @@
     await wait(760);
 
     // Slide down into the pocket; the well's mask hides what goes in.
+    well.style.clipPath = "";
     target.style.transition = "transform 700ms cubic-bezier(0.16, 1, 0.3, 1)";
     target.style.transform = pose(0, 0, "rotateX(0deg) rotateY(0deg) rotateZ(0deg)", 1);
     await wait(730);

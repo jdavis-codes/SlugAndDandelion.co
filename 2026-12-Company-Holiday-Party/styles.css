@@ -300,11 +300,13 @@ button:disabled { opacity: 0.6; cursor: wait; }
 
 /* The mask that makes a card look like it is inside its pocket: everything
    below the pocket's front lip is cut away, however far the card is pushed in
-   or pulled out. It reaches wide and far upward so a card can fly in. */
+   or pulled out. It reaches just far enough up for a card popped right out;
+   js/rsvp.js lifts it while a card flies in from further away. (Safari stops
+   drawing text inside a mask that reaches far beyond the page.) */
 .well {
   position: absolute;
   inset: 0;
-  clip-path: polygon(-50% -20000%, 150% -20000%, 150% 46%, 30.7% 46%, 30.9% 1.1%, -50% 1.1%);
+  clip-path: polygon(-50% -1000%, 150% -1000%, 150% 46%, 30.7% 46%, 30.9% 1.1%, -50% 1.1%);
 }
 
 .slot-number {
@@ -350,7 +352,6 @@ button:disabled { opacity: 0.6; cursor: wait; }
   height: 100%;
   overflow: visible;
   pointer-events: none;
-  mix-blend-mode: multiply;
   fill: none;
   stroke-width: 5;
   stroke-linecap: round;
@@ -398,7 +399,6 @@ button:disabled { opacity: 0.6; cursor: wait; }
   font: bold calc(8.5 * var(--u)) "Courier New", Courier, monospace;
   letter-spacing: 0.08em;
   opacity: 0.82;
-  mix-blend-mode: multiply;
   text-shadow: 0 0 calc(0.6 * var(--u)) rgba(93, 63, 143, 0.6);
   pointer-events: none;
 }
@@ -482,7 +482,7 @@ footer a:hover { color: var(--ink-soft); }
   width: 100%;
   height: 100%;
   pointer-events: none;
-  mix-blend-mode: multiply;
+  opacity: 0.9;
 }
 
 /* The box itself is drawn by three.js; this is just where to click on the
