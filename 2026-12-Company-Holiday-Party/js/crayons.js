@@ -624,6 +624,9 @@
       leftInside: panel(inside),
       right: panel(yellow),
       rightInside: panel(inside),
+      // Below the printed panels the box carries on in plain yellow, down past
+      // the ends of the crayons, for the part that shows under iOS's toolbar.
+      skirts: [panel(yellow), panel(yellow), panel(yellow), panel(yellow)],
       tierDivider: panel(brown),
       dividers: [panel(brown), panel(brown)],
       // The lid is a cap hinged on the top edge of the back panel: a back
@@ -658,7 +661,10 @@
       [board, board, none, board, board, board].map((m) => (m === none ? m : card(null, 0xd8d1c2, THREE.BackSide)))
     );
     lining.position.y = S.height / 2;
-    eraserCarton.add(walls, lining);
+    // Plain blue below the printed walls, for the part under iOS's toolbar.
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(S.width, 160, S.depth), [blue, blue, none, none, blue, blue]);
+    skirt.position.y = -80;
+    eraserCarton.add(walls, lining, skirt);
     // A flap is hinged along one top edge and, shut, lies over the opening:
     // printed on top, plain board underneath. The back flap is the lid and
     // spans the whole opening; the front one reaches halfway; the side dust
@@ -732,27 +738,55 @@
       return { group, spin, x: 0, y: 0, z: 0, vx: 0, vy: 0, tilt: 0, lean: TIP, yaw: YAW };
     });
 
-    const resize = () => {
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(window.innerWidth, window.innerHeight, false);
-      camera.right = window.innerWidth;
-      camera.top = window.innerHeight;
-      camera.updateProjectionMatrix();
-    };
-    window.addEventListener("resize", resize);
-    resize();
-    return { THREE, renderer, scene, camera, crayons, box: boxParts };
+    window.addEventListener("resize", () => (fitted = null));
+    // A box that is put away is cut off at the bottom of the page, so below
+    // the page's end (behind iOS's toolbar) only an opened box shows.
+    renderer.localClippingEnabled = true;
+    const clips = { crayons: new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6), sponge: new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6) };
+    const clipAll = (root, plane) =>
+      root.traverse((o) => [].concat(o.material || []).forEach((m) => (m.clippingPlanes = [plane])));
+    clipAll(boxGroup, clips.crayons);
+    crayons.forEach((c) => clipAll(c.group, clips.crayons));
+    clipAll(eraserCarton, clips.sponge);
+    clipAll(eraser, clips.sponge);
+
+    return { THREE, renderer, scene, camera, crayons, box: boxParts, clips };
+  }
+
+  // Size the 3D canvas. Out on screen it reaches CHIN pixels below the bottom
+  // of the window, so the boxes carry on down behind iOS Safari's toolbar
+  // like the page does; scene y = 0 stays at the window's bottom edge.
+  // Parked at the foot of the page it stops at the page's end.
+  const CHIN = 140;
+  let fitted = null;
+  function fitCanvas(parked) {
+    const key = `${parked} ${window.innerWidth} ${window.innerHeight}`;
+    if (fitted === key) {
+      if (parked) three.renderer.domElement.style.top = `${document.body.offsetHeight - window.innerHeight}px`;
+      return;
+    }
+    fitted = key;
+    const { renderer, camera } = three;
+    const canvas = renderer.domElement;
+    const below = parked ? 0 : CHIN;
+    canvas.classList.toggle("parked", parked);
+    // (The page's own height: the parked canvas must not count itself.)
+    canvas.style.top = parked ? `${document.body.offsetHeight - window.innerHeight}px` : "0";
+    canvas.style.height = `${window.innerHeight + below}px`;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight + below, false);
+    camera.left = 0;
+    camera.right = window.innerWidth;
+    camera.top = window.innerHeight;
+    camera.bottom = -below;
+    camera.updateProjectionMatrix();
   }
 
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const parked = isParked();
-    const canvas = three.renderer.domElement;
-    canvas.classList.toggle("parked", parked);
-    // (The page's own height: the parked canvas must not count itself.)
-    canvas.style.top = parked ? `${document.body.offsetHeight - window.innerHeight}px` : "";
-    canvas.style.height = parked ? `${window.innerHeight}px` : "";
+    fitCanvas(parked);
     const l = layout();
     const height = window.innerHeight;
     const inHand = (i) => i === held && (stroke || (pointer.type === "mouse" && pointer.moved > 4));
@@ -790,6 +824,11 @@
     place(b.leftInside, -w / 2 + 0.6, h / 2, 0, Math.PI / 2, d, h);
     place(b.right, w / 2, h / 2, 0, Math.PI / 2, d, h);
     place(b.rightInside, w / 2 - 0.6, h / 2, 0, Math.PI / 2, d, h);
+    const drop = l.gap * 6;
+    place(b.skirts[0], 0, -drop / 2, d / 2, 0, w, drop);
+    place(b.skirts[1], 0, -drop / 2, -d / 2, Math.PI, w, drop);
+    place(b.skirts[2], -w / 2, -drop / 2, 0, -Math.PI / 2, d, drop);
+    place(b.skirts[3], w / 2, -drop / 2, 0, Math.PI / 2, d, drop);
     // Dividers: one between the tiers, two splitting the box into compartments.
     const tierHeight = h * 0.86 + l.step;
     place(b.tierDivider, 0, tierHeight / 2, 0, 0, w, tierHeight);
@@ -958,6 +997,9 @@
       crayon.group.scale.setScalar(l.radius);
     });
 
+    // Keep y >= the page's bottom edge for any box that is fully put away.
+    three.clips.crayons.constant = progress === 0 && !open ? l.pageBelow : 1e6;
+    three.clips.sponge.constant = spongeProgress === 0 && !spongeOpen ? l.pageBelow : 1e6;
     three.renderer.render(three.scene, three.camera);
     // Keep going while it is out or on its way; hidden, one frame per scroll will do.
     // (One more frame once everything is put away, to draw it parked.)
