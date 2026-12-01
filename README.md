@@ -179,4 +179,4 @@ A box of crayons peeks out at the bottom of the page (`js/crayons.js`). Opening 
 
 ### Sound effects (2026-12)
 
-`js/sounds.js` synthesises every sound with Web Audio (no audio files): a time clock stamp when an RSVP is filed, paper slides for cards going in and out of pockets, a waxy scratch while drawing and a squeak while erasing (both louder the faster you move), cardboard thumps for the box lids and flaps, and a tick for picking up a crayon. The speaker button in the top right corner mutes them, remembered per browser.
+`js/sounds.js` synthesises every sound with Web Audio (no audio files): a time clock stamp when an RSVP is filed, paper slides for cards going in and out of pockets, a waxy scratch while drawing and a squeak while erasing (both louder the faster you move), cardboard thumps for the box lids and flaps, and a tick for picking up a crayon.

@@ -4,14 +4,8 @@
 //                                    { level(0..1), stop() } so it can follow
 //                                    how fast the pointer is moving.
 // Browsers only allow sound after a tap or click, so the first sound may be
-// silent. A button in the corner mutes everything, remembered per browser.
+// silent.
 (function () {
-  const STORE = "sd-holiday-2026-muted";
-  let muted = false;
-  try {
-    muted = localStorage.getItem(STORE) === "1";
-  } catch (err) {}
-
   let ctx = null;
   let noise = null; // two seconds of white noise, shared by every sound
   function audio() {
@@ -27,9 +21,7 @@
     return ctx;
   }
   // Unlock audio on the first touch or click (iOS needs it started in one).
-  const unlock = () => {
-    if (!muted) audio();
-  };
+  const unlock = () => audio();
   window.addEventListener("pointerdown", unlock, { capture: true });
   window.addEventListener("keydown", unlock, { capture: true });
 
@@ -100,7 +92,7 @@
   };
 
   function play(name, { volume = 1 } = {}) {
-    if (muted || !SOUNDS[name]) return;
+    if (!SOUNDS[name]) return;
     const c = audio();
     if (!c) return;
     SOUNDS[name](c.currentTime + 0.01, volume);
@@ -108,12 +100,12 @@
 
   // Held sounds: noise through a filter, louder the faster the pointer moves.
   const LOOPS = {
-    scribble: { from: 3400, q: 1.4, gain: 0.16, wobble: 600 }, // wax on paper
+    scribble: { from: 1900, q: 1.4, gain: 0.09, wobble: 350 }, // wax on paper
     rub: { from: 1100, q: 4, gain: 0.2, wobble: 350 }, // sponge squeak
   };
   function loop(name) {
     const spec = LOOPS[name];
-    const c = !muted && spec && audio();
+    const c = spec && audio();
     if (!c) return { level() {}, stop() {} };
     const source = c.createBufferSource();
     source.buffer = noise;
@@ -139,23 +131,6 @@
       },
     };
   }
-
-  // The mute button.
-  const button = document.getElementById("sound-toggle");
-  const show = () => {
-    button.setAttribute("aria-pressed", String(!muted));
-    button.setAttribute("aria-label", muted ? "Sound is off" : "Sound is on");
-    button.classList.toggle("off", muted);
-  };
-  button.addEventListener("click", () => {
-    muted = !muted;
-    try {
-      localStorage.setItem(STORE, muted ? "1" : "0");
-    } catch (err) {}
-    show();
-    play("clack");
-  });
-  show();
 
   window.SDSound = { play, loop };
 })();
