@@ -105,7 +105,6 @@
     const li = el("li", "slot");
     li.frame = frame;
     li.style.transform = place(frame.x, frame.y, frame.slope, frame.lean * frame.scale, frame.scale);
-    li.style.setProperty("--shear", frame.lean * frame.scale);
     li.dataset.slot = number;
     const tab = el("span", "slot-number", String(number).padStart(2, "0"));
     tab.setAttribute("aria-hidden", "true");
@@ -116,8 +115,7 @@
     }
 
     const card = el("div", entering ? "timecard pre" : "timecard");
-    // Each card sits a little crooked, the same way every visit.
-    card.style.setProperty("--tilt", `${((number * 37) % 9 - 4) * 0.3}deg`);
+    // Each card sits a little off-centre, the same way every visit.
     card.style.setProperty("--nudge", `${((number * 53) % 7) - 3}`);
     card.tabIndex = 0;
     card.dataset.id = rsvp.id;
@@ -288,12 +286,7 @@
     drag.float.style.left = `${event.clientX}px`;
     drag.float.style.top = `${event.clientY}px`;
     const li = slotAt(event.clientX, event.clientY);
-    const free = li && (!li.querySelector(".timecard") || li.contains(drag.card)) ? li : null;
-    if (free !== drag.over) {
-      if (drag.over) drag.over.classList.remove("target");
-      if (free) free.classList.add("target");
-      drag.over = free;
-    }
+    drag.over = li && (!li.querySelector(".timecard") || li.contains(drag.card)) ? li : null;
   }
 
   async function onDragEnd() {
@@ -306,7 +299,6 @@
     justDragged = true;
     setTimeout(() => (justDragged = false), 0);
     float.remove();
-    if (over) over.classList.remove("target");
     const to = over ? Number(over.dataset.slot) : rsvp.slot;
     if (to === rsvp.slot) {
       card.classList.remove("lifted");
@@ -391,13 +383,13 @@
 
     // The time card starts where the paper card is, as big as it and turned
     // the same way. (Its slot is sheared, so the distance is converted first;
-    // the scale grows from the card's transform origin.)
+    // the scale grows from the card's centre.)
     const u = rackEl.clientWidth / PHOTO_WIDTH;
     const rest = target.getBoundingClientRect();
     const grow = from.width / target.offsetWidth;
     const move = intoSlot(target.closest(".slot").frame, from.left - rest.left, from.top - 24 - rest.top);
     const tx = move.x + ((grow - 1) * target.offsetWidth) / 2;
-    const ty = move.y + (grow - 1) * target.offsetHeight * 0.7; // matches transform-origin in styles.css
+    const ty = move.y + ((grow - 1) * target.offsetHeight) / 2;
     const pose = (x, y, turn, size) => `perspective(800px) translate3d(${x}px, ${y}px, 0) ${turn} scale(${size})`;
     target.style.transition = "none";
     target.style.transform = pose(tx, ty, "rotateX(42deg) rotateY(-30deg) rotateZ(-7deg)", grow);

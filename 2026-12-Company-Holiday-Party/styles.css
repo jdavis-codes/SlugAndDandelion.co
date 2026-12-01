@@ -135,7 +135,6 @@ main {
   align-items: center;
   gap: 10px;
   padding: 14px 18px;
-  border-top: 2px solid var(--ink);
   cursor: pointer;
 }
 
@@ -155,7 +154,7 @@ main {
 .plus-one input:checked + .box::after { content: "X"; padding-top: 3px; }
 .plus-one input:focus-visible + .box { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-.memos { padding: 16px 18px 4px; border-top: 2px solid var(--ink); }
+.memos { padding: 16px 18px 4px; }
 .memos label { display: block; margin-bottom: 14px; font-size: 0.9rem; }
 .hint { color: var(--ink-soft); font-size: 0.8rem; }
 
@@ -178,7 +177,6 @@ main {
 .certify {
   margin: 0;
   padding: 18px 60px 0;
-  border-top: 2px solid var(--ink);
   font-size: 0.9rem;
   text-align: center;
 }
@@ -311,6 +309,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
   line-height: calc(20 * var(--u));
   text-align: center;
   pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* A full-length card. At rest only its top shows above the lip; .out pops it
@@ -326,25 +326,18 @@ button:disabled { opacity: 0.6; cursor: wait; }
   background: var(--card) url("assets/paper-card.webp") 0 0 / 260px auto;
   border-top: calc(3 * var(--u)) solid #b9382f;
   box-shadow: 0 0 calc(3 * var(--u)) rgba(0, 0, 0, 0.5);
-  /* Popping out goes straight up the screen: the sideways part cancels the
-     slot's lean (--shear). The twist towards level takes longer than the rise. */
-  translate: calc(var(--lift, 0px) * var(--shear, 0) * -1) var(--lift, 0px);
-  rotate: calc(var(--tilt, 0deg) + var(--twist, 0deg));
-  transform-origin: 50% 70%;
-  transition:
-    translate 900ms cubic-bezier(0.22, 1, 0.36, 1),
-    rotate 1800ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 150ms ease-out;
+  /* Popping out slides the card along its slot's own slanted axis. */
+  translate: 0 var(--lift, 0px);
+  transition: translate 900ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out;
   color: var(--ink);
   cursor: pointer;
 }
 
-.timecard.out { --lift: calc(-112 * var(--u)); --twist: -2.5deg; }
+.timecard.out { --lift: calc(-112 * var(--u)); }
 
 /* Cards you filed can be dragged to another pocket. */
-.timecard.mine { cursor: grab; touch-action: none; }
+.timecard.mine { border-top-color: #1f5fd6; cursor: grab; touch-action: none; }
 .timecard.lifted { visibility: hidden; }
-.slot.target .slot-number { color: #ffd84d; }
 
 .drag-card {
   position: fixed;
@@ -354,7 +347,6 @@ button:disabled { opacity: 0.6; cursor: wait; }
   height: calc(120 * var(--u));
   margin: calc(-20 * var(--u)) 0 0 calc(-130 * var(--u));
   translate: none;
-  rotate: -4deg;
   transition: none;
   pointer-events: none;
   cursor: grabbing;
