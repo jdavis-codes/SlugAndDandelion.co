@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="format-detection" content="telephone=no, date=no, email=no, address=no">
+    <title>Company Holiday Party — Slug &amp; Dandelion Enterprises</title>
+    <meta property="og:title" content="Company Holiday Party — Slug &amp; Dandelion Enterprises">
+    <meta property="og:description" content="Saturday 12th December, 8pm – ???. RSVP on the company website.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://slugdandelion.party/">
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=__ASSET_VERSION__">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Special+Elite&amp;family=Homemade+Apple&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css?v=__ASSET_VERSION__">
+</head>
+<body>
+    <main>
+        <!-- The envelope front -->
+        <header class="sleeve">
+            <div class="logo" role="img" aria-label="S&amp;D"></div>
+            <h1>Company Holiday Party</h1>
+            <p>Date: Saturday 12th December</p>
+            <p>Time: 8pm - ???</p>
+            <p>Address: 100 Tremont St, Salem MA 01970</p>
+            <p>RSVP @ slugdandelion.party</p>
+        </header>
+
+        <!-- The card that slides out of it -->
+        <form class="card" id="rsvp-form" novalidate>
+            <div class="logo" aria-hidden="true"></div>
+
+            <div class="fields">
+                <label class="f-date">Date<input type="text" name="date" readonly tabindex="-1"></label>
+                <label class="f-name">Name<input type="text" name="name" maxlength="80" autocomplete="name" required></label>
+                <label class="f-position">Position<input type="text" name="position" maxlength="40" autocomplete="off"></label>
+                <label class="f-dept">Dept.<input type="text" name="dept" maxlength="40" autocomplete="off"></label>
+                <label class="f-color">Fav Color<input type="text" name="fav_color" maxlength="30" autocomplete="off"></label>
+                <label class="f-birthday">Birthday<input type="text" name="birthday" maxlength="30" autocomplete="off"></label>
+            </div>
+
+            <div class="memo">
+                <p>Here at Slug &amp; Dandelion Enterprises we are happy to announce the annual holiday party! There will be snacks and punch provided but more is always welcomed. Bring a +1 if you desire and RSVP on the company website.</p>
+                <p class="attire">***Attire must stay within the company dress code of business casual or cunty business casual. Holiday themed items are permitted***</p>
+            </div>
+
+            <label class="plus-one">
+                <input type="checkbox" name="plus_one">
+                <span class="box" aria-hidden="true"></span>
+                I am bringing a +1
+            </label>
+
+            <p class="certify">I hereby certify that the above records are true and correct.</p>
+
+            <div class="sign">
+                <div class="signature" id="signature" aria-hidden="true"></div>
+                <div class="sign-caption">Employee's Signature</div>
+                <button type="submit">Sign &amp; RSVP</button>
+                <p id="rsvp-status" role="status" aria-live="polite"></p>
+            </div>
+
+            <table>
+                <caption>Attendance Record <span id="headcount"></span></caption>
+                <thead>
+                    <tr><th class="num">#</th><th>Employee</th><th>Position / Dept.</th></tr>
+                </thead>
+                <tbody id="guest-list"></tbody>
+            </table>
+        </form>
+    </main>
+    <script src="js/rsvp.js?v=__ASSET_VERSION__"></script>
+</body>
+</html>

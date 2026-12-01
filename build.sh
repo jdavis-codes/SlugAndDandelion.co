@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ── Update this each month ──────────────────────────────────────────────────
-CURRENT_MONTH="2026-12-PARTY"
+CURRENT_MONTH="2026-12-Company-Holiday-Party"
 # ────────────────────────────────────────────────────────────────────────────
 
 if [ -n "${CF_PAGES_COMMIT_SHA:-}" ]; then
