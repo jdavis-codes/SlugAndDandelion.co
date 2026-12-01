@@ -190,8 +190,8 @@
     // The pad is held by its corner, so it rubs a little in from the
     // pointer, under the pad itself, turning as the pad swings.
     const roll = sponge.pad ? sponge.pad.roll : 0;
-    const clientX = event.clientX + 24 * (Math.cos(roll) + Math.sin(roll));
-    const clientY = event.clientY + 24 * (Math.cos(roll) - Math.sin(roll));
+    const clientX = event.clientX + 9 * (Math.cos(roll) + Math.sin(roll));
+    const clientY = event.clientY + 9 * (Math.cos(roll) - Math.sin(roll));
     const [x, y] = wallPoint({ clientX, clientY });
     let changed = false;
     const next = [];
@@ -769,12 +769,14 @@
       yaw,
       roll,
     };
-    // In hand, the pad is held by its top left corner, right where it
+    // In hand, the pad is held near its top left corner (15px in each way),
+    // right where it
     // rubs, and scrubbing swings it back and forth about that corner. The
     // pose below is of that corner; the pad's middle is worked out from it.
     const { Vector3, Euler } = three.THREE;
     const [padW, padH, padD] = S.pad;
-    const corner = new Vector3(padW / 2, -padH / 2, -padD / 2); // from the corner to the middle
+    const GRIP = 15; // how far in from the corner it is held
+    const corner = new Vector3(padW / 2 - GRIP, -(padH / 2 - GRIP), -padD / 2); // from the grip to the middle
     const middleFrom = (pose) => corner.clone().applyEuler(new Euler(pose.tip, pose.yaw, pose.roll, "ZXY"));
     const scrub = stroke && stroke.erase ? Math.sin(now / 70) * 0.5 : 0;
     let want;
