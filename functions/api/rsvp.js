@@ -1,9 +1,13 @@
 // RSVP API on Cloudflare Pages Functions + D1.
-//   GET  /api/rsvp            → public guest list (name, position, dept, guests, boss_message)
+//   GET  /api/rsvp            → public guest list (name, position, dept, guests, boss_message, when filed)
 //   GET  /api/rsvp?key=...    → every column (email, phone, etc.), if key matches the ADMIN_KEY secret
 //   POST /api/rsvp            → add an RSVP; it lands in a random free pocket.
 //                               Returns its id, pocket and a private edit key.
-//   PATCH /api/rsvp           → move your own card  { id, key, slot }
+//   PATCH /api/rsvp           → change your own card  { id, key, slot?, doodle? }
+//                               slot moves it; doodle is its crayon scribble.
+//                               Anyone may rub scribbles off any card with the
+//                               magic eraser: { id, erase } where erase is the
+//                               card's doodle with parts rubbed away.
 // Needs a D1 database bound to the Pages project as `DB`.
 
 import { PARTY } from "../_party.js";
@@ -12,7 +16,7 @@ import { PARTY } from "../_party.js";
 // accepted by POST and added to the table automatically on the next request.
 const TEXT_FIELDS = { position: 40, dept: 40, fav_color: 30, birthday: 30, email: 120, phone: 30, message: 280, boss_message: 200 };
 // `message` is the private note to the host; `boss_message` is shown on the card.
-const PUBLIC_COLUMNS = "id, slot, name, position, dept, guests, boss_message";
+const PUBLIC_COLUMNS = "id, slot, created_at, name, position, dept, guests, boss_message, doodle";
 
 const RACK_POCKETS = 24; // pockets in the rack photo; past that the rack grows
 
@@ -42,7 +46,7 @@ async function migrate(d1) {
   const { results } = await d1.prepare("pragma table_info(rsvps)").all();
   const existing = new Set(results.map((c) => c.name));
   // slot: which rack pocket the card sits in. edit_key: lets its owner move it.
-  const columns = { ...Object.fromEntries(Object.keys(TEXT_FIELDS).map((c) => [c, "text"])), slot: "integer", edit_key: "text" };
+  const columns = { ...Object.fromEntries(Object.keys(TEXT_FIELDS).map((c) => [c, "text"])), slot: "integer", edit_key: "text", doodle: "text" };
   for (const [column, type] of Object.entries(columns)) {
     if (!existing.has(column)) await d1.prepare(`alter table rsvps add column ${column} ${type}`).run();
   }
@@ -160,22 +164,64 @@ export async function onRequestPatch({ env, request }) {
   }
 
   const id = Number(body?.id);
-  const slot = Number(body?.slot);
-  const key = String(body?.key ?? "");
-  const taken = await takenSlots(d1, PARTY);
-  const last = Math.max(RACK_POCKETS, ...taken);
-  if (!Number.isInteger(id) || !key) return json({ error: "That isn't your card." }, 403);
-  if (!Number.isInteger(slot) || slot < 1 || slot > last) return json({ error: "No such pocket." }, 400);
-
-  try {
-    const moved = await d1
-      .prepare("update rsvps set slot = ? where id = ? and edit_key = ? and party = ? returning id")
-      .bind(slot, id, key, PARTY)
-      .first();
-    if (!moved) return json({ error: "That isn't your card." }, 403);
-  } catch (err) {
-    if (!/unique/i.test(String(err?.message))) throw err;
-    return json({ error: "That pocket is taken." }, 409);
+  if (body?.erase !== undefined) {
+    // The magic eraser needs no key, but it can only take strokes away.
+    const card = Number.isInteger(id)
+      ? await d1.prepare("select doodle from rsvps where id = ? and party = ?").bind(id, PARTY).first()
+      : null;
+    if (!card) return json({ error: "No such card." }, 404);
+    const left = cleanDoodle(body.erase);
+    if (left === null) return json({ error: "That isn't erasing." }, 400);
+    // Every stroke left must be a piece of one that was there: same colour,
+    // and its points an unbroken run of that stroke's points.
+    const before = JSON.parse(card.doodle || "[]").map((stroke) => ({ c: stroke.c, run: `,${stroke.p.join(",")},` }));
+    const isPiece = (stroke) => before.some((old) => old.c === stroke.c && old.run.includes(`,${stroke.p.join(",")},`));
+    if (!JSON.parse(left).every(isPiece)) return json({ error: "That isn't erasing." }, 400);
+    await d1.prepare("update rsvps set doodle = ? where id = ?").bind(left, id).run();
+    return json({ ok: true });
   }
-  return json({ ok: true, slot });
+
+  const key = String(body?.key ?? "");
+  if (!Number.isInteger(id) || !key) return json({ error: "That isn't your card." }, 403);
+  const mine = await d1
+    .prepare("select id from rsvps where id = ? and edit_key = ? and party = ?")
+    .bind(id, key, PARTY)
+    .first();
+  if (!mine) return json({ error: "That isn't your card." }, 403);
+
+  if (body.doodle !== undefined) {
+    const doodle = cleanDoodle(body.doodle);
+    if (doodle === null) return json({ error: "That scribble is too much." }, 400);
+    await d1.prepare("update rsvps set doodle = ? where id = ?").bind(doodle, id).run();
+  }
+
+  if (body.slot !== undefined) {
+    const slot = Number(body.slot);
+    const taken = await takenSlots(d1, PARTY);
+    const last = Math.max(RACK_POCKETS, ...taken);
+    if (!Number.isInteger(slot) || slot < 1 || slot > last) return json({ error: "No such pocket." }, 400);
+    try {
+      await d1.prepare("update rsvps set slot = ? where id = ?").bind(slot, id).run();
+    } catch (err) {
+      if (!/unique/i.test(String(err?.message))) throw err;
+      return json({ error: "That pocket is taken." }, 409);
+    }
+  }
+  return json({ ok: true });
+}
+
+// A doodle is a list of crayon strokes on the card: [{ c: "#rrggbb", p: [x, y, x, y, …] }]
+// in card units. Returns it as compact JSON, or null if it is malformed or too big.
+function cleanDoodle(input) {
+  if (!Array.isArray(input) || input.length > 80) return null;
+  const strokes = [];
+  for (const stroke of input) {
+    const points = stroke?.p;
+    if (!/^#[0-9a-f]{6}$/i.test(String(stroke?.c))) return null;
+    if (!Array.isArray(points) || points.length < 2 || points.length % 2 || points.length > 600) return null;
+    if (!points.every((n) => Number.isFinite(n) && n >= -5 && n <= 215)) return null;
+    strokes.push({ c: stroke.c.toLowerCase(), p: points.map((n) => Math.round(n)) });
+  }
+  const text = JSON.stringify(strokes);
+  return text.length > 8000 ? null : text;
 }

@@ -72,7 +72,8 @@
     const pushed = row < SPARE.at ? 0 : Math.min(row - SPARE.at, spares);
     const [x, y, slope, scale] = POCKETS[row - pushed];
     const down = pushed * SPARE.pitch;
-    return { x: x - LEAN * scale * LIP + down * SPARE.drift, y: y + down, slope, scale, lean: LEAN };
+    // shift: how far the photo itself is moved for this row (by spares above it).
+    return { x: x - LEAN * scale * LIP + down * SPARE.drift, y: y + down, slope, scale, lean: LEAN, shift: [down * SPARE.drift, down] };
   }
 
   // Split the photo and fill the gap with spare pockets, only past 24 RSVPs.
@@ -100,6 +101,95 @@
     return node;
   }
 
+  // A card's crayon scribble (see js/crayons.js): strokes in card units,
+  // drawn as an SVG over the card so it travels and clips with it.
+  function parseDoodle(text) {
+    try {
+      const strokes = JSON.parse(text || "[]");
+      return Array.isArray(strokes)
+        ? strokes.filter((s) => /^#[0-9a-f]{6}$/i.test(s?.c) && Array.isArray(s.p) && s.p.every(Number.isFinite))
+        : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  const SVG = "http://www.w3.org/2000/svg";
+  function paintDoodle(card) {
+    let svg = card.querySelector(".doodle");
+    if (!svg) {
+      svg = document.createElementNS(SVG, "svg");
+      svg.setAttribute("class", "doodle");
+      svg.setAttribute("viewBox", "0 0 197 207");
+      svg.setAttribute("preserveAspectRatio", "none");
+      card.append(svg);
+    }
+    svg.replaceChildren(
+      ...card.rsvp.strokes.map((stroke) => {
+        const line = document.createElementNS(SVG, "polyline");
+        // A single dab still needs two points to show up.
+        line.setAttribute("points", (stroke.p.length < 4 ? [...stroke.p, ...stroke.p] : stroke.p).join(" "));
+        line.setAttribute("stroke", stroke.c);
+        return line;
+      })
+    );
+  }
+
+  // What js/crayons.js needs from the rack.
+  window.SDRack = {
+    // Where a point on screen falls on a card, in card units (or null if off it).
+    point(card, clientX, clientY) {
+      const li = card.closest(".slot");
+      const box = rackEl.getBoundingClientRect();
+      const u = rackEl.clientWidth / PHOTO_WIDTH;
+      const at = intoSlot(li.frame, (clientX - box.left) / u - li.frame.x, (clientY - box.top) / u - li.frame.y);
+      // The card's own box, plus however far it is currently popped out.
+      const lift = parseFloat(getComputedStyle(card).translate.split(" ")[1]) || 0;
+      const x = at.x - card.offsetLeft / u;
+      const y = at.y - (card.offsetTop + lift) / u - 3; // 3: the coloured top edge
+      return x >= 0 && x <= 197 && y >= 0 && y <= 207 ? { x, y } : null;
+    },
+    paint: paintDoodle,
+    // The magic eraser: anyone may take strokes off any card.
+    async erase(card) {
+      const { id, strokes } = card.rsvp;
+      await fetch("/api/rsvp", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, erase: strokes }),
+      }).catch(() => {});
+    },
+    async save(card) {
+      const { id, strokes } = card.rsvp;
+      await fetch("/api/rsvp", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, key: myCards.get(id), doodle: strokes }),
+      }).catch(() => {});
+    },
+  };
+  const crayonOut = () => document.body.classList.contains("crayon-held");
+  // With a crayon you only work on your own card; with the eraser you can
+  // still flick through everyone's (but not while rubbing).
+  const noBrowsing = () =>
+    document.body.classList.contains("scribbling") || (crayonOut() && !document.body.classList.contains("eraser-held"));
+
+  // When an RSVP was filed, as a time clock would stamp it: "DEC 01" and
+  // "8:03P", in party time (Salem, MA). The server keeps UTC.
+  const CLOCK = { timeZone: "America/New_York" };
+  function punched(createdAt) {
+    const when = createdAt && new Date(`${createdAt.replace(" ", "T")}Z`);
+    if (!when || Number.isNaN(when.getTime())) return null;
+    const part = (options) => new Intl.DateTimeFormat("en-US", { ...CLOCK, ...options }).formatToParts(when);
+    const get = (parts, type) => parts.find((p) => p.type === type)?.value ?? "";
+    const d = part({ month: "short", day: "2-digit" });
+    const t = part({ hour: "numeric", minute: "2-digit", hour12: true });
+    return {
+      day: `${get(d, "month").toUpperCase()} ${get(d, "day")}`,
+      time: `${get(t, "hour")}:${get(t, "minute")}${get(t, "dayPeriod").charAt(0).toUpperCase()}`,
+    };
+  }
+
   // One rack pocket. With an RSVP it holds a time card; without, it stays empty.
   function slot(number, rsvp, entering, frame) {
     const li = el("li", "slot");
@@ -108,8 +198,8 @@
     li.dataset.slot = number;
     const tab = el("span", "slot-number", String(number).padStart(2, "0"));
     tab.setAttribute("aria-hidden", "true");
-    li.append(tab);
     if (!rsvp) {
+      li.append(tab);
       li.classList.add("empty");
       return li;
     }
@@ -133,15 +223,51 @@
     const memo = el("div", "timecard-memo");
     memo.append(el("span", "memo-text", rsvp.boss_message || "Nothing to report."));
 
+    const stamp = punched(rsvp.created_at);
+    if (stamp) {
+      const ink = el("span", "timecard-stamp");
+      ink.append(el("span", "", stamp.day), el("span", "", stamp.time));
+      ink.setAttribute("aria-label", `Filed ${stamp.day} ${stamp.time}`);
+      card.append(ink);
+    }
     card.append(head, memo);
-    card.addEventListener("focus", () => popOut(card));
-    card.addEventListener("blur", () => popOut(null));
+    card.rsvp = rsvp;
+    if (!Array.isArray(rsvp.strokes)) rsvp.strokes = parseDoodle(rsvp.doodle);
+    paintDoodle(card);
+    // Keyboard users pop a card by tabbing to it. A tap also focuses the
+    // card, but taps pop cards through the rack's click handler, so focus
+    // from a tap must not pop it too (the click would then knock it back).
+    card.addEventListener("focus", () => {
+      if (card.matches(":focus-visible")) popOut(card);
+    });
+    card.addEventListener("blur", () => {
+      if (popped === card && card.matches(".out") && !card.matches(":hover")) popOut(null);
+    });
 
-    // The well is the mask that hides whatever part of the card is in the pocket.
+    // The card goes behind a copy of the pocket's front, cut from the rack
+    // photo, so whatever part of it is in the pocket is hidden. (Safari will
+    // not draw text inside a clipped element, so the card itself is never
+    // clipped; only this copy of the photo is.)
     const well = el("div", "well");
     well.append(card);
-    li.append(well);
+    li.append(well, pocketFront(frame), tab);
     return li;
+  }
+
+  // The rack photo, lined up with the photo behind it, showing only the part
+  // in front of and below this pocket's lip.
+  function pocketFront(frame) {
+    const front = el("div", "pocket-front");
+    const photo = el("div");
+    // Undo this slot's shear and position, so the photo lands where it is in the rack.
+    const lean = frame.lean * frame.scale;
+    const det = frame.scale - frame.slope * lean;
+    const [dx, dy] = frame.shift;
+    photo.style.transform =
+      `matrix(${frame.scale / det}, ${-frame.slope / det}, ${-lean / det}, ${1 / det}, 0, 0) ` +
+      `translate(calc(${dx - frame.x} * var(--u)), calc(${dy - frame.y} * var(--u)))`;
+    front.append(photo);
+    return front;
   }
 
   // enteringId: the RSVP whose card is about to be filed by the animation.
@@ -151,7 +277,7 @@
     const bySlot = new Map(rsvps.map((r) => [r.slot, r]));
     const rows = Math.max(MIN_SLOTS, ...bySlot.keys());
     const spares = rows - POCKETS.length;
-    popOut(null);
+    popOut(null, true);
     drawSpares(spares);
     listEl.replaceChildren();
     for (let i = 0; i < rows; i++) {
@@ -184,11 +310,19 @@
   let popped = null;
   let lastPointerType = "mouse";
 
-  function popOut(card) {
+  const sfx = (name, options) => window.SDSound && window.SDSound.play(name, options);
+
+  function popOut(card, quiet) {
     if (card === popped) return;
-    if (popped) popped.classList.remove("out");
+    if (popped) {
+      popped.classList.remove("out");
+      if (!quiet) sfx("slide", { volume: 0.35 });
+    }
     popped = card && !card.classList.contains("pre") ? card : null;
-    if (popped) popped.classList.add("out");
+    if (popped) {
+      popped.classList.add("out");
+      sfx("pop", { volume: 0.5 });
+    }
   }
 
   // Turn a distance on screen into the same distance inside a slot's sheared box.
@@ -212,6 +346,28 @@
     return null;
   }
 
+  // The pocket whose mouth (its front lip) is nearest a point on screen,
+  // if any is within about a pocket's height of it.
+  function pocketNearest(clientX, clientY) {
+    const box = rackEl.getBoundingClientRect();
+    const u = rackEl.clientWidth / PHOTO_WIDTH;
+    const x = (clientX - box.left) / u;
+    const y = (clientY - box.top) / u;
+    let best = null;
+    let nearest = 40;
+    for (const li of listEl.children) {
+      const at = intoSlot(li.frame, x - li.frame.x, y - li.frame.y);
+      if (at.x < 0 || at.x > PHOTO_WIDTH) continue;
+      const lip = at.x < PHOTO_WIDTH * 0.308 ? 0.5 : 20.7;
+      const distance = Math.abs(at.y - lip);
+      if (distance < nearest) {
+        nearest = distance;
+        best = li;
+      }
+    }
+    return best;
+  }
+
   function cardAt(event) {
     const li = slotAt(event.clientX, event.clientY);
     if (li) return li.querySelector(".timecard");
@@ -219,15 +375,34 @@
     return popped && popped.contains(event.target) ? popped : null;
   }
 
+  // Hovering pops a card up only once the pointer has settled on it for a
+  // moment, so sweeping across the rack doesn't flick every card in passing.
+  const SETTLE = 160; // milliseconds
+  let pending = null;
+  let pendingCard;
+  function popSoon(card) {
+    if (card === popped) {
+      clearTimeout(pending);
+      pending = null;
+      return;
+    }
+    if (pending && card === pendingCard) return;
+    clearTimeout(pending);
+    pendingCard = card;
+    pending = setTimeout(() => {
+      pending = null;
+      if (!drag && !noBrowsing()) popOut(pendingCard);
+    }, SETTLE);
+  }
   rackEl.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "mouse" && !drag) popOut(cardAt(event));
+    if (event.pointerType === "mouse" && !drag && !noBrowsing()) popSoon(cardAt(event));
   });
   rackEl.addEventListener("pointerleave", (event) => {
-    if (event.pointerType === "mouse") popOut(null);
+    if (event.pointerType === "mouse") popSoon(null);
   });
   // Touch has no hover: tap a card to pop it, tap it again (or elsewhere) to drop it.
   rackEl.addEventListener("click", (event) => {
-    if (justDragged) return;
+    if (justDragged || noBrowsing()) return;
     const card = cardAt(event);
     popOut(lastPointerType !== "mouse" && card === popped ? null : card);
   });
@@ -258,8 +433,24 @@
   let drag = null;
   let justDragged = false;
 
+  // Whether a point on screen is on the part of a card you can see: above its
+  // pocket's lip (which steps down past the number tab), wherever the card is.
+  function onVisiblePart(card, clientX, clientY) {
+    const li = card.closest(".slot");
+    const box = rackEl.getBoundingClientRect();
+    const u = rackEl.clientWidth / PHOTO_WIDTH;
+    const at = intoSlot(li.frame, (clientX - box.left) / u - li.frame.x, (clientY - box.top) / u - li.frame.y);
+    const lift = parseFloat(getComputedStyle(card).translate.split(" ")[1]) || 0;
+    const top = (card.offsetTop + lift) / u;
+    const left = card.offsetLeft / u;
+    const lip = at.x < PHOTO_WIDTH * 0.308 ? 0.5 : 20.7;
+    return at.x >= left && at.x <= left + card.offsetWidth / u && at.y >= top && at.y <= lip;
+  }
+
   function startDrag(event, card, rsvp) {
-    if (drag || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (drag || crayonOut() || (event.pointerType === "mouse" && event.button !== 0)) return;
+    // Only the strip that shows; the rest of the card is down in the pocket.
+    if (!onVisiblePart(card, event.clientX, event.clientY)) return;
     drag = { card, rsvp, x: event.clientX, y: event.clientY, moved: false, float: null, over: null };
     window.addEventListener("pointermove", onDragMove);
     window.addEventListener("pointerup", onDragEnd);
@@ -274,6 +465,7 @@
       // exact copy (same slant, colour and message) follows the pointer,
       // held at the spot where it was grabbed.
       drag.moved = true;
+      sfx("pick");
       const box = drag.card.getBoundingClientRect();
       const frame = drag.card.closest(".slot").frame;
       const float = drag.card.cloneNode(true);
@@ -284,11 +476,12 @@
       float.style.height = `${drag.card.offsetHeight}px`;
       float.style.transform = `matrix(1, ${frame.slope}, ${frame.lean * frame.scale}, ${frame.scale}, 0, 0)`;
       float.style.setProperty("--u", `${rackEl.clientWidth / PHOTO_WIDTH}px`);
+      drag.frame = frame;
       drag.grabX = drag.x - box.left;
       drag.grabY = drag.y - box.top;
       document.body.append(float);
       drag.float = float;
-      popOut(null);
+      popOut(null, true);
       drag.card.classList.add("lifted");
       document.body.classList.add("dragging");
       window.getSelection()?.removeAllRanges();
@@ -296,7 +489,14 @@
     event.preventDefault();
     drag.float.style.left = `${event.clientX - drag.grabX}px`;
     drag.float.style.top = `${event.clientY - drag.grabY}px`;
-    const li = slotAt(event.clientX, event.clientY);
+    // A card goes in bottom first, so the pocket it drops into is the one
+    // whose mouth is nearest the bottom edge of the card being carried.
+    const { frame } = drag;
+    const w = drag.float.offsetWidth;
+    const h = drag.float.offsetHeight;
+    const left = event.clientX - drag.grabX;
+    const top = event.clientY - drag.grabY;
+    const li = pocketNearest(left + w / 2 + frame.lean * frame.scale * h, top + frame.slope * (w / 2) + frame.scale * h);
     const free = li && (!li.querySelector(".timecard") || li.contains(drag.card)) ? li : null;
     if (free !== drag.over) {
       if (drag.over) drag.over.classList.remove("target");
@@ -345,6 +545,7 @@
 
   // Slide a card down into its pocket from just above it.
   function dropIn(card) {
+    if (card) sfx("slide");
     if (!card || reducedMotion()) return;
     const u = rackEl.clientWidth / PHOTO_WIDTH;
     card.style.transition = "none";
@@ -423,7 +624,8 @@
     ghost.style.opacity = "0";
     await wait(760);
 
-    // Slide down into the pocket; the well's mask hides what goes in.
+    // Slide down into the pocket, behind its front.
+    sfx("slide");
     target.style.transition = "transform 700ms cubic-bezier(0.16, 1, 0.3, 1)";
     target.style.transform = pose(0, 0, "rotateX(0deg) rotateY(0deg) rotateZ(0deg)", 1);
     await wait(730);
@@ -512,6 +714,7 @@
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.error || "Something went wrong.");
       if (data.id && data.key) rememberCard(data.id, data.key);
+      sfx("punch"); // the time clock stamps it
       await fileCard(data);
     } catch (err) {
       setStatus(err.message || "Something went wrong. Try again?", true);

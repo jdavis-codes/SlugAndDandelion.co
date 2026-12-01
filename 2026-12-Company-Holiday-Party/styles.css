@@ -11,7 +11,10 @@
 
 * { box-sizing: border-box; }
 
+html { overflow-x: clip; } /* nothing may widen the page on phones */
+
 body {
+  position: relative; /* so the crayon box's click area can sit at the page's bottom corner */
   margin: 0;
   overflow-x: clip;
   /* The wall and every paper surface are photographs (assets/wall.webp,
@@ -24,7 +27,12 @@ body {
 }
 
 main {
-  max-width: 460px;
+  position: relative;
+  z-index: 1; /* above the wall scribbles */
+  /* Phone width on every screen: wall scribbles are shared in real pixels
+     from the centre line, so the content must sit in the same place for
+     everyone. A wider screen just shows more wall either side. */
+  max-width: 390px;
   margin: 0 auto;
   padding: 28px 16px 72px;
 }
@@ -292,13 +300,37 @@ button:disabled { opacity: 0.6; cursor: wait; }
   pointer-events: none;
 }
 
-/* The mask that makes a card look like it is inside its pocket: everything
-   below the pocket's front lip is cut away, however far the card is pushed in
-   or pulled out. It reaches wide and far upward so a card can fly in. */
+/* A card sits in .well; .pocket-front, drawn over it, is the rack photo
+   again showing only what is in front of and below the pocket's lip, so the
+   card looks tucked in however far it is pushed in or pulled out. */
 .well {
   position: absolute;
   inset: 0;
-  clip-path: polygon(-50% -20000%, 150% -20000%, 150% 46%, 30.7% 46%, 30.9% 1.1%, -50% 1.1%);
+}
+
+/* Exactly as big as the part of a card that can be in the pocket (a card is
+   about 4.5 pockets tall), and cropped to that box, so nothing reaches past
+   the page: iOS zooms the whole page out to fit anything that does. */
+.pocket-front {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 80%; /* the card is 26–223 of the pocket's 292 */
+  height: 520%;
+  overflow: hidden;
+  /* Below the lip, which steps down at the number tab. */
+  clip-path: polygon(0 0.21%, 38.6% 0.21%, 38.4% 8.85%, 100% 8.85%, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+
+.pocket-front > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(292 * var(--u));
+  height: calc(1442 * var(--u));
+  transform-origin: 0 0;
+  background: url("assets/rack.webp?v=__ASSET_VERSION__") 0 0 / 100% 100% no-repeat;
 }
 
 .slot-number {
@@ -319,9 +351,9 @@ button:disabled { opacity: 0.6; cursor: wait; }
    straight up so the message to the boss can be read. */
 .timecard {
   position: absolute;
-  left: calc((17 + var(--nudge, 0)) * var(--u));
+  left: calc((26 + var(--nudge, 0)) * var(--u));
   top: calc(-13 * var(--u));
-  width: calc(206 * var(--u));
+  width: calc(197 * var(--u)); /* tucked 9 in from the pocket's left wall */
   height: calc(210 * var(--u));
   pointer-events: auto;
   padding: calc(4 * var(--u)) calc(6 * var(--u)) 0;
@@ -329,13 +361,34 @@ button:disabled { opacity: 0.6; cursor: wait; }
   border-top: calc(3 * var(--u)) solid #b9382f;
   box-shadow: 0 0 calc(3 * var(--u)) rgba(0, 0, 0, 0.5);
   /* Popping out slides the card along its slot's own slanted axis. */
-  translate: 0 var(--lift, 0px);
+  translate: 0 0;
   transition: translate 900ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out;
+  /* Its own small layer, so Safari keeps drawing its text while it moves. */
+  will-change: translate;
   color: var(--ink);
   cursor: pointer;
 }
 
-.timecard.out { --lift: calc(-136 * var(--u)); }
+/* Set outright, not through a variable: Safari doesn't always notice a
+   changed variable on an element with its own layer. */
+/* Your own card also stands up while the crayons are out, ready to draw on. */
+.timecard.out,
+body.crayon-open .timecard.mine,
+body.crayon-held .timecard.mine { translate: 0 calc(-136 * var(--u)); }
+
+.doodle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
 
 /* Cards you filed can be dragged to another pocket. */
 .timecard.mine { border-top-color: #1f5fd6; cursor: grab; touch-action: none; }
@@ -361,11 +414,29 @@ button:disabled { opacity: 0.6; cursor: wait; }
 
 .timecard-head {
   height: calc(29 * var(--u));
-  padding-left: calc(73 * var(--u));
+  padding-left: calc(64 * var(--u));
   white-space: nowrap;
 }
 
 .timecard-head span { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* The time clock's stamp: when the RSVP was filed, in faded purple ink,
+   its two lines level with the name and the position beside it. */
+.timecard-stamp {
+  position: absolute;
+  left: calc(9 * var(--u));
+  top: calc(4 * var(--u));
+  color: #5d3f8f;
+  font: calc(8.5 * var(--u)) "OCR A Std", "Courier New", Courier, monospace;
+  letter-spacing: 0.04em;
+  opacity: 0.82;
+  text-shadow: 0 0 calc(0.6 * var(--u)) rgba(93, 63, 143, 0.6);
+  pointer-events: none;
+}
+
+.timecard-stamp span { display: block; }
+.timecard-stamp span:first-child { line-height: calc(15 * var(--u)); } /* the name's line */
+.timecard-stamp span:last-child { line-height: calc(10 * var(--u)); } /* the position's line */
 .timecard-name { font-size: calc(12.5 * var(--u)); line-height: calc(15 * var(--u)); }
 .timecard-role { font-size: calc(8.5 * var(--u)); line-height: calc(10 * var(--u)); color: var(--ink-soft); }
 
@@ -429,3 +500,99 @@ button:disabled { opacity: 0.6; cursor: wait; }
 footer { margin-top: 56px; text-align: center; }
 footer a { color: var(--ink); font-size: 0.95rem; text-underline-offset: 4px; }
 footer a:hover { color: var(--ink-soft); }
+
+/* ── The box of crayons ─────────────────────────────────────────────────── */
+/* A box peeks out at the bottom of the page. Opening it stands the crayons
+   along the bottom of the screen (drawn in 3D by js/crayons.js); with one in
+   hand you can scribble on the wall and on your own card. */
+
+#wall-scribbles {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+/* The box itself is drawn by three.js; this is just where to click on the
+   corner of it that pokes up at the bottom right of the page. */
+.crayon-nook {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+}
+
+#crayon-box {
+  display: block;
+  width: 150px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.eraser-nook {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  bottom: 0;
+}
+
+#eraser-box {
+  display: block;
+  width: 130px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+#crayon-box:hover, #eraser-box:hover { background: none; }
+body.crayon-open .crayon-nook, body.eraser-open .eraser-nook { display: none; }
+
+/* Click area over the eraser box once it is out (js/crayons.js moves it up
+   when the crayon box is out too). */
+#eraser-ui {
+  position: fixed;
+  z-index: 42;
+  left: 0;
+  bottom: 0;
+  width: 230px;
+  height: 196px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+#eraser-ui[hidden] { display: none; }
+
+#crayon-ui {
+  position: fixed;
+  z-index: 41;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 160px; /* js/crayons.js fits this to the open box */
+  touch-action: none;
+  cursor: pointer;
+}
+
+#crayon-ui[hidden], #crayon-scene[hidden] { display: none; }
+
+#crayon-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* With a crayon in hand, drags draw instead of scrolling or selecting. */
+body.crayon-held { touch-action: none; user-select: none; -webkit-user-select: none; }
+body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
+@media (hover: hover) {
+  body.crayon-held, body.crayon-held .timecard.mine { cursor: none; }
+}
