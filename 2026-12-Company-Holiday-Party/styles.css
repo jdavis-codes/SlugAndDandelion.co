@@ -279,12 +279,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
   white-space: nowrap;
 }
 
-/* A freshly filed card waits just above its pocket, then drops in. */
-.timecard { transition: transform 450ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms ease-out; }
-.timecard.pre {
-  transform: translateY(calc(-46 * var(--u))) rotate(var(--tilt, 0deg));
-  opacity: 0;
-}
+/* A freshly filed card stays hidden until the filing animation flies it in. */
+.timecard.pre { opacity: 0; }
 
 .timecard span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .timecard-name { font-size: calc(12.5 * var(--u)); line-height: calc(15 * var(--u)); }
@@ -308,7 +304,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
   transition:
     transform var(--fly, 700ms) cubic-bezier(0.16, 1, 0.3, 1),
     clip-path var(--fly, 700ms) cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 160ms ease-out;
+    opacity 260ms ease-out;
 }
 
 /* Overshoots past the top and settles: the firm bounce. */

@@ -125,23 +125,39 @@
     ghost.style.transform = "perspective(900px) translate3d(0, -24px, 0) rotateX(48deg) rotateZ(-5deg) skewY(0deg) scale(0.86)";
     await wait(420);
 
-    // Fly to just above the pocket, shrinking to time card size and taking
-    // on the rack's slant: sides upright, top edge sloping like the pockets.
-    const to = target.getBoundingClientRect();
-    const scale = to.width / from.width;
-    const keep = to.height / scale;
-    ghost.style.setProperty("--fly", "750ms");
-    ghost.style.transform =
-      `perspective(900px) translate3d(${to.left - from.left}px, ${to.top - from.top}px, 0) ` +
-      `rotateX(0deg) rotateZ(0deg) skewY(${RACK_SKEW}) scale(${scale})`;
-    ghost.style.clipPath = `inset(0 0 ${Math.max(0, from.height - keep)}px 0)`;
-    await wait(700);
+    // From here the real name card does the flying, so the pocket's own lip
+    // is what trims it as it goes in. It starts as big as the paper card,
+    // right on top of it, and the paper copy dissolves away mid-flight.
+    const rest = target.getBoundingClientRect();
+    const grow = from.width / target.offsetWidth;
+    const dx = from.left - rest.left;
+    const dy = from.top - 24 - rest.top;
+    // The rack is skewed, so sideways travel also shifts things vertically.
+    const slope = Math.tan((parseFloat(RACK_SKEW) * Math.PI) / 180);
+    const tx = dx + ((grow - 1) * target.offsetWidth) / 2;
+    const ty = dy - dx * slope + ((grow - 1) * target.offsetHeight) / 2;
+    const tilt = "rotate(var(--tilt, 0deg))";
+    target.style.transition = "none";
+    target.style.transform = `translate(${tx}px, ${ty}px) scale(${grow}) ${tilt}`;
+    await nextFrame();
 
-    // Hand over to the real card, which drops in behind the pocket's lip.
-    ghost.style.opacity = "0";
+    target.style.transition = "transform 950ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease-out";
+    target.style.transform = `translate(0px, 0px) scale(1) ${tilt}`;
     target.classList.remove("pre");
-    await wait(480);
+
+    // The paper copy follows the same path, shrinking, and fades out.
+    const scale = rest.width / from.width;
+    ghost.style.setProperty("--fly", "950ms");
+    ghost.style.transform =
+      `perspective(900px) translate3d(${rest.left - from.left}px, ${rest.top - from.top}px, 0) ` +
+      `rotateX(0deg) rotateZ(0deg) skewY(${RACK_SKEW}) scale(${scale})`;
+    ghost.style.clipPath = `inset(0 0 ${Math.max(0, from.height - rest.height / scale)}px 0)`;
+    ghost.style.opacity = "0";
+
+    await wait(980);
     ghost.remove();
+    target.style.transition = "";
+    target.style.transform = "";
   }
 
   // The form is done with: tuck it away and bring the rack up to the top.
