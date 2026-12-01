@@ -159,7 +159,7 @@
     pointer.type = event.pointerType;
     if (held < 0 || event.button > 0 || stroke) return;
     const target = event.target;
-    if (target.closest("#crayon-ui, #crayon-box")) return;
+    if (target.closest("#crayon-ui, #crayon-box, #eraser-ui, #eraser-box")) return; // tapping the boxes
 
     if (held === ERASER) {
       if (target.closest(".sleeve, .card, a, button, input, textarea, label")) return;
@@ -456,13 +456,12 @@
   eraserBox.addEventListener("click", () => three && setSpongeOpen(!spongeOpen));
   // Click the pad (or anywhere around the top of the box) to take it or put
   // it back; only a click low on the front of the box puts the box away.
-  // With the pad in hand, any tap on the box puts it back. Otherwise, tap the
-  // pad (or anywhere round the top of the box) to take it, and the front of
-  // the box to put the box away.
+  // Tap the pad standing in the box (or its spot, if it's in hand) to take
+  // it or put it back; tap anywhere else on the box to put the box away.
   eraserUi.addEventListener("click", (event) => {
-    const fromBottom = eraserUi.getBoundingClientRect().bottom - event.clientY;
-    if (held === ERASER) pick(-1);
-    else if (fromBottom > 44) pick(ERASER);
+    const r = sponge.padSpot;
+    const onPad = r && Math.abs(event.clientX - r.x) < r.w / 2 + 10 && Math.abs(event.clientY - r.y) < r.h / 2 + 10;
+    if (onPad) pick(held === ERASER ? -1 : ERASER);
     else setSpongeOpen(false);
   });
   document.addEventListener("keydown", (event) => {
@@ -989,6 +988,15 @@
     // and scrubbing swings it back and forth about that grip. The pose below
     // is of the grip; the pad's middle is worked out from it.
     const { Vector3, Euler } = three.THREE;
+    // Where the pad stands in the box, on screen, for tapping it (kept on the
+    // click area too, for tests).
+    sponge.padSpot = {
+      x: inBox.x,
+      y: window.innerHeight - inBox.y,
+      w: SPONGE.pad[0] * big,
+      h: SPONGE.pad[1] * big * Math.cos(tip),
+    };
+    eraserUi.dataset.pad = [sponge.padSpot.x, sponge.padSpot.y].map(Math.round).join(",");
     // In hand on a big screen the pad is drawn 2.5 times its size (and rubs
     // that much wider); in the box it matches the box.
     const padWant = held === ERASER && big > 1 ? Math.max(2.5, big) : big;
