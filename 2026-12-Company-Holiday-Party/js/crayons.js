@@ -25,7 +25,7 @@
   const ui = document.getElementById("crayon-ui");
   const wall = document.getElementById("wall-scribbles");
   // The page scrolls inside body, and .page holds everything that scrolls.
-  const scroller = document.body;
+  const scroller = document.scrollingElement || document.documentElement;
   const pageEl = document.querySelector(".page");
   const pageHeight = () => pageEl.offsetHeight;
   const ctx = wall.getContext("2d");
@@ -488,9 +488,22 @@
     }, 300);
   });
 
+  // The window's height with the browser's toolbars showing (CSS 100svh).
+  const svh = Object.assign(document.createElement("div"), { ariaHidden: "true" });
+  svh.style.cssText = "position:fixed;left:0;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none";
+  document.body.append(svh);
+  const smallHeight = () => svh.offsetHeight || window.innerHeight;
+
+  // Room beside the page for the boxes to sit in the bottom corners: wide
+  // screens, and phones turned sideways.
+  const sideBySide = () => window.innerWidth >= 760 || window.innerWidth > window.innerHeight * 1.25;
+
   // The box's size for this screen, and where things sit inside it.
   function layout() {
-    const width = Math.min(window.innerWidth - 28, 460);
+    // Never so big that it fills a short (sideways phone) screen. Measured
+    // against the window with the browser's toolbars showing, so the box
+    // doesn't grow and shrink as Safari's toolbars come and go.
+    const width = Math.min(window.innerWidth - 28, 580, smallHeight() * 1.05);
     // Sixteen crayons a row in three compartments (5, 6, 5) with dividers between.
     const gap = (width - 12) / (PER_ROW + 1);
     const radius = gap * 0.45;
@@ -498,10 +511,11 @@
     const back = width / 1.74; // how tall the box is with its lid shut
     const depth = gap * 3;
     const step = gap * 0.6; // the back tier stands this much higher
-    // On wide screens the crayons come out at the right, clear of the page;
-    // on phones, in the middle of the bottom edge.
-    const wide = window.innerWidth >= 760;
-    const centre = wide ? window.innerWidth - width / 2 - 40 : window.innerWidth / 2;
+    // With room beside the page the crayons come out in the bottom right
+    // corner; on upright phones, in the middle of the bottom edge.
+    const wide = sideBySide();
+    // (Tucked right into the corner, a little past the edge, to keep the middle clear.)
+    const centre = wide ? window.innerWidth - width / 2 + width * 0.04 : window.innerWidth / 2;
     const l = { width, height, back, depth, gap, radius, step, centre, rest: -height * 0.34 };
     l.pageBelow = isParked() ? 0 : pageHeight() - scroller.scrollTop - window.innerHeight;
     // Hidden: sunk below the bottom of the page at the right, rolled so that
@@ -799,7 +813,36 @@
     }
     // (The page's own height: the parked canvas must not count itself.)
     canvas.style.top = parked ? `${pageHeight() - window.innerHeight}px` : "0";
+    featherPage(parked);
   }
+
+  // iOS Safari shows the page on down behind its toolbar but cuts fixed
+  // things (an open box) off above it. So while a box is out, the page fades
+  // away over the bottom of the window, softly enough that it doesn't matter
+  // if the fade trails a scroll by a frame.
+  const FEATHER = 180;
+  // (Not on sideways phones: there the bottom toolbar goes away and the boxes
+  // sit off to the side, so there's nothing to hide.)
+  let feathered = false;
+  function featherPage(parked) {
+    // The fade slides in from below the window as a box comes out, and back
+    // down out of sight as the boxes go away. Until it would actually show
+    // (and once it's out of sight again) there's no mask on the page at all.
+    const out = Math.max(progress, spongeProgress);
+    const eased = out * out * (3 - 2 * out);
+    const drop = (1 - eased) * (FEATHER + 20); // how far below the window it is
+    const sideways = window.innerWidth > window.innerHeight * 1.25 && window.innerWidth < 760;
+    if (parked || sideways || drop >= FEATHER) {
+      if (feathered) pageEl.style.webkitMaskImage = pageEl.style.maskImage = "";
+      feathered = false;
+      return;
+    }
+    const cut = window.innerHeight - pageEl.getBoundingClientRect().top + drop;
+    const mask = `linear-gradient(to bottom, #000 0, #000 ${cut - FEATHER}px, transparent ${cut}px)`;
+    pageEl.style.webkitMaskImage = pageEl.style.maskImage = mask;
+    feathered = true;
+  }
+  window.addEventListener("scroll", () => feathered && featherPage(isParked()), { passive: true });
 
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -883,9 +926,11 @@
     };
     // Out: at the bottom left of the screen, above the crayon box if that is
     // out too (on phones; on wide screens the crayons are off to the right).
-    const floor = open && window.innerWidth < 760 ? ui.offsetHeight || 0 : 0;
+    const floor = open && !sideBySide() ? ui.offsetHeight || 0 : 0;
     sponge.lift += (floor - sponge.lift) * (1 - Math.exp(-6 * dt));
-    const rest = { x: 14 + S.width / 2 + S.depth / 2, y: sponge.lift - S.height * 0.3 }; // room for the left flap
+    // Beside the page it tucks into the corner, its left flap off the edge;
+    // on upright phones it keeps room for that flap.
+    const rest = { x: sideBySide() ? S.width / 2 + 2 : 14 + S.width / 2 + S.depth / 2, y: sponge.lift - S.height * 0.3 };
     sponge.x = hidden.x + (rest.x - hidden.x) * rise;
     sponge.y = hidden.y + (rest.y - hidden.y) * rise;
     const roll = hiddenRoll * (1 - rise);

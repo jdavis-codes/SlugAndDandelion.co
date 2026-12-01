@@ -727,7 +727,7 @@
     form.hidden = true;
     form.style.visibility = "";
     filedEl.hidden = false;
-    document.body.scrollTo({ top: attendanceEl.getBoundingClientRect().top + document.body.scrollTop - 20, behavior: "instant" });
+    window.scrollTo({ top: attendanceEl.getBoundingClientRect().top + window.scrollY - 20, behavior: "instant" });
     if (!animate) return;
     const after = attendanceEl.getBoundingClientRect().top;
     attendanceEl.style.transform = `translateY(${before - after}px)`;
@@ -816,7 +816,7 @@
     const peek = filedEl.offsetHeight;
     filedEl.hidden = true;
     form.hidden = false;
-    document.body.scrollTo({ top: sleeve.getBoundingClientRect().top + document.body.scrollTop - 12, behavior: "instant" });
+    window.scrollTo({ top: sleeve.getBoundingClientRect().top + window.scrollY - 12, behavior: "instant" });
     if (!reducedMotion()) {
       // Start with just its foot showing below the envelope, as it was.
       const full = form.offsetHeight;
