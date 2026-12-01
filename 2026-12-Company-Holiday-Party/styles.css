@@ -590,12 +590,16 @@ body.crayon-open .crayon-nook, body.eraser-open .eraser-nook { display: none; }
 #crayon-ui[hidden], #crayon-scene[hidden] { display: none; }
 
 #crayon-scene {
-  position: fixed;
-  left: 0;
-  top: 0;
+  display: block;
   z-index: 40;
-  width: 100%; /* js/crayons.js sets the height: past the bottom of the window */
+  width: 100%; /* js/crayons.js sets the height */
   pointer-events: none;
+}
+
+/* Out: stuck to the bottom of the window, reaching 140px below it (js/crayons.js). */
+#crayon-scene.stuck {
+  position: sticky;
+  bottom: -140px;
 }
 
 /* Put away: parked at the bottom of the page (js/crayons.js sets top). */

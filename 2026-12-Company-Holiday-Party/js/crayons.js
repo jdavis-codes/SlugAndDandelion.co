@@ -753,32 +753,40 @@
     return { THREE, renderer, scene, camera, crayons, box: boxParts, clips };
   }
 
-  // Size the 3D canvas. Out on screen it reaches CHIN pixels below the bottom
-  // of the window, so the boxes carry on down behind iOS Safari's toolbar
-  // like the page does; scene y = 0 stays at the window's bottom edge.
-  // Parked at the foot of the page it stops at the page's end.
+  // Size and place the 3D canvas. Out on screen it is "sticky" to the bottom
+  // of the window and reaches CHIN pixels below it: iOS Safari clips fixed
+  // elements at the window's edge, but sticky ones are part of the page and
+  // carry on down behind its toolbar like the page does. Scene y = 0 is kept
+  // at the window's bottom edge. Parked, it sits at the foot of the page.
   const CHIN = 140;
   let fitted = null;
   function fitCanvas(parked) {
-    const key = `${parked} ${window.innerWidth} ${window.innerHeight}`;
-    if (fitted === key) {
-      if (parked) three.renderer.domElement.style.top = `${document.body.offsetHeight - window.innerHeight}px`;
-      return;
-    }
-    fitted = key;
     const { renderer, camera } = three;
     const canvas = renderer.domElement;
-    const below = parked ? 0 : CHIN;
-    canvas.classList.toggle("parked", parked);
-    // (The page's own height: the parked canvas must not count itself.)
-    canvas.style.top = parked ? `${document.body.offsetHeight - window.innerHeight}px` : "0";
-    canvas.style.height = `${window.innerHeight + below}px`;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight + below, false);
-    camera.left = 0;
-    camera.right = window.innerWidth;
-    camera.top = window.innerHeight;
-    camera.bottom = -below;
+    const tall = window.innerHeight + (parked ? 0 : CHIN);
+    const key = `${parked} ${window.innerWidth} ${window.innerHeight}`;
+    if (fitted !== key) {
+      fitted = key;
+      canvas.classList.toggle("parked", parked);
+      canvas.classList.toggle("stuck", !parked);
+      canvas.style.height = `${tall}px`;
+      canvas.style.marginTop = parked ? "" : `${-tall}px`; // takes no room in the page
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, tall, false);
+      camera.left = 0;
+      camera.right = window.innerWidth;
+    }
+    if (parked) {
+      // (The page's own height: the parked canvas must not count itself.)
+      canvas.style.top = `${document.body.offsetHeight - window.innerHeight}px`;
+      camera.top = window.innerHeight;
+    } else {
+      // Near the end of the page it can't stick all the way down; wherever it
+      // is, map the scene so y = 0 is still the window's bottom edge.
+      canvas.style.top = "";
+      camera.top = window.innerHeight - canvas.getBoundingClientRect().top;
+    }
+    camera.bottom = camera.top - tall;
     camera.updateProjectionMatrix();
   }
 
