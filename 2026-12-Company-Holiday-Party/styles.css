@@ -296,7 +296,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .well {
   position: absolute;
   inset: 0;
-  clip-path: polygon(-50% -20000%, 150% -20000%, 150% 46%, 29.1% 46%, 29.3% 1.1%, -50% 1.1%);
+  clip-path: polygon(-50% -20000%, 150% -20000%, 150% 46%, 30.7% 46%, 30.9% 1.1%, -50% 1.1%);
 }
 
 .slot-number {
@@ -338,7 +338,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
 
 .timecard-head {
   height: calc(29 * var(--u));
-  padding-left: calc(66 * var(--u));
+  padding-left: calc(73 * var(--u));
   white-space: nowrap;
 }
 
