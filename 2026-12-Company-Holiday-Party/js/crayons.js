@@ -189,7 +189,7 @@
   // stand in two tiers inside. A crayon's position is where its tip is.
 
   const TIP = 0.42; // how far the box is tipped towards the viewer (radians)
-  const LENGTH = 20.1; // a crayon's length, in radii
+  const LENGTH = 19.45; // a crayon's length, in radii
 
   let three = null; // { renderer, scene, camera, crayons, box } once loaded
   let running = false;
@@ -346,9 +346,9 @@
         spin.add(mesh);
         return mesh;
       };
-      part(0.2, 0.64, 1.9, 0, wax); // the cone
-      part(0.94, 0.94, 0.5, -1.9, wax); // a flat ridge where the cone meets the body
-      part(0.94, 0.94, 0.7, -19.4, wax); // flat end
+      part(0.2, 0.84, 1.45, 0, wax); // the cone: about as tall as it is wide
+      part(0.94, 0.94, 0.3, -1.45, wax); // a slight lip where the cone meets the body
+      part(0.94, 0.94, 0.7, -18.75, wax); // flat end
       // The label photo shows about a third of the way round a crayon, so it
       // is wrapped round three times, one copy facing the viewer.
       for (let copy = 0; copy < 3; copy++) {
@@ -357,7 +357,7 @@
         const uv = geometry.attributes.uv;
         for (let n = 0; n < uv.count; n++) uv.setX(n, (i + 0.03 + 0.94 * uv.getX(n)) / COLORS.length);
         const label = new THREE.Mesh(geometry, paper);
-        label.position.y = -2.4 - 8.5;
+        label.position.y = -1.75 - 8.5;
         spin.add(label);
       }
 
