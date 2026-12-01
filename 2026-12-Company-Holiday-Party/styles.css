@@ -585,7 +585,7 @@ body.crayon-open .crayon-nook, body.eraser-open .eraser-nook { display: none; }
   position: fixed;
   z-index: 42;
   left: 0;
-  bottom: 0; /* js/crayons.js sizes and places it over the box */
+  bottom: 0;
   width: 230px;
   height: 196px;
   touch-action: none;
