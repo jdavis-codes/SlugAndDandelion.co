@@ -724,3 +724,46 @@ body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
 
 /* Lettering cut into the brass: a light edge below each stroke. */
 .plaque-plate span { text-shadow: 0 1px 0 rgba(255, 245, 200, 0.6); }
+
+/* ── Time clock ─────────────────────────────────────────────────────────── */
+/* A new card is punched in here before it is filed (js/rsvp.js). The photo is
+   drawn twice: behind the flying card, and again in front of it but cut to
+   just what lies below the card slot in its lower front, so the card looks
+   like it goes down into the clock. As wide as the rack below it. */
+
+.clock {
+  position: relative;
+  /* The clock itself is 290 of the photo's 450px: make that the rack's width. */
+  width: calc(min(100%, 340px) * 450 / 290);
+  aspect-ratio: 450 / 350;
+  margin: 26px 0 -30px calc((100% - min(100%, 340px) * 450 / 290) / 2);
+  pointer-events: none;
+}
+
+.clock-body,
+.clock-front {
+  position: absolute;
+  inset: 0;
+  background: url("assets/time-clock.webp?v=__ASSET_VERSION__") center / 100% 100% no-repeat;
+}
+
+.clock-body { z-index: 1; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.3)); }
+.clock-front {
+  z-index: 3;
+  clip-path: polygon(21.11% 74.47%, 81.11% 64.10%, 81.11% 100.00%, 21.11% 100.00%);
+}
+
+/* The card on its way: a copy of the real one, moved by a transform in
+   main's coordinates (js/rsvp.js sets it). Between the two clock layers while
+   it is in the clock, over everything otherwise. */
+.timecard.flyer {
+  margin: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  cursor: default;
+  z-index: 2;
+}
+
+.timecard.flyer.over { z-index: 50; }
+.timecard.flyer .timecard-stamp { transition: opacity 90ms ease-out; }
+.timecard.flyer.unstamped .timecard-stamp { opacity: 0; }
