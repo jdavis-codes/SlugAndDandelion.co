@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- EDIT: party name -->
+    <title>You're invited — Slug &amp; Dandelion</title>
+    <meta property="og:title" content="You're invited — Slug &amp; Dandelion">
+    <meta property="og:type" content="website">
+    <link rel="stylesheet" href="styles.css?v=__ASSET_VERSION__">
+</head>
+<body>
+    <main>
+        <header>
+            <p class="eyebrow">Slug &amp; Dandelion present</p>
+            <!-- EDIT: party name, date, place -->
+            <h1>A Party</h1>
+            <p class="details">Date &amp; time TBA<br>Location TBA</p>
+        </header>
+
+        <form id="rsvp-form" novalidate>
+            <h2>RSVP</h2>
+            <label>
+                Your name
+                <input type="text" name="name" maxlength="80" autocomplete="name" required>
+            </label>
+            <label>
+                Bringing anyone?
+                <select name="guests">
+                    <option value="0">Just me</option>
+                    <option value="1">+1</option>
+                    <option value="2">+2</option>
+                    <option value="3">+3</option>
+                    <option value="4">+4</option>
+                </select>
+            </label>
+            <label>
+                Note to the hosts <span class="hint">(optional, only we see it)</span>
+                <textarea name="message" maxlength="280" rows="3"></textarea>
+            </label>
+            <button type="submit">I'm coming</button>
+            <p id="rsvp-status" role="status" aria-live="polite"></p>
+        </form>
+
+        <section>
+            <h2>Who's coming <span id="headcount"></span></h2>
+            <ul id="guest-list"><li class="muted">Loading…</li></ul>
+        </section>
+    </main>
+    <script src="js/rsvp.js?v=__ASSET_VERSION__"></script>
+</body>
+</html>

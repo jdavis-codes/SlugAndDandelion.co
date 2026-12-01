@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ── Update this each month ──────────────────────────────────────────────────
-CURRENT_MONTH="2026-08-SPORTS"
+CURRENT_MONTH="2026-12-PARTY"
 # ────────────────────────────────────────────────────────────────────────────
 
 if [ -n "${CF_PAGES_COMMIT_SHA:-}" ]; then
@@ -14,8 +14,8 @@ else
 fi
 
 CONFIG_CONTENT="window.SD_CONFIG = {
-  supabaseUrl: \"$SUPABASE_URL\",
-  supabaseAnonKey: \"$SUPABASE_ANON_KEY\"
+  supabaseUrl: \"${SUPABASE_URL:-}\",
+  supabaseAnonKey: \"${SUPABASE_ANON_KEY:-}\"
 };"
 
 # Build a clean dist/
@@ -34,6 +34,14 @@ done < <(find dist -type f -name "*.html" -print0)
 # Inject config
 mkdir -p dist/js
 echo "$CONFIG_CONTENT" > dist/js/config.js
+
+# Tell the RSVP API (functions/) which party is live, so each month's
+# guest list starts empty without touching the database.
+cat > functions/_party.js <<PARTY_EOF
+// Overwritten by build.sh on every deploy with CURRENT_MONTH.
+// RSVPs are stored per party, so a new month starts with an empty list.
+export const PARTY = "${CURRENT_MONTH}";
+PARTY_EOF
 
 # Copy archive so /archive/ stays accessible
 if [ -d archive ]; then

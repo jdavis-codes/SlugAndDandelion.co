@@ -1,0 +1,88 @@
+:root {
+  --bg: #f6f1e7;
+  --ink: #1f2a1c;
+  --muted: #6b7566;
+  --accent: #e0a100;
+  --card: #fffdf8;
+  --line: #d9d2c0;
+  --error: #b3261e;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.5 Georgia, "Times New Roman", serif;
+}
+
+main {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 48px 16px 64px;
+}
+
+header { text-align: center; margin-bottom: 32px; }
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+h1 { margin: 8px 0 12px; font-size: clamp(2.4rem, 11vw, 4rem); line-height: 1.05; }
+h2 { margin: 0 0 16px; font-size: 1.3rem; }
+.details { margin: 0; font-size: 1.1rem; }
+
+form, section {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+label { display: block; margin-bottom: 16px; font-weight: bold; }
+.hint { font-weight: normal; color: var(--muted); font-size: 0.9rem; }
+
+input, select, textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+input:focus, select:focus, textarea:focus, button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+
+button {
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  font-weight: bold;
+  color: var(--ink);
+  background: var(--accent);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button:disabled { opacity: 0.6; cursor: wait; }
+
+#rsvp-status { margin: 12px 0 0; min-height: 1.5em; text-align: center; }
+#rsvp-status.error { color: var(--error); }
+
+#guest-list { list-style: none; margin: 0; padding: 0; }
+#guest-list li { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#guest-list li:first-child { border-top: 0; }
+.muted, #headcount { color: var(--muted); font-weight: normal; }

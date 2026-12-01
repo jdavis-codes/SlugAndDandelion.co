@@ -142,3 +142,23 @@ The BrowserSync config sets strict response headers so the browser does not cach
 - `Surrogate-Control: no-store`
 
 It also disables `ETag` and `Last-Modified` in static responses to prevent revalidation-based cache reuse.
+
+---
+
+## RSVPs on Cloudflare (from 2026-12)
+
+RSVPs are served by a Pages Function (`functions/api/rsvp.js`) backed by a D1 database, so the API and schema deploy with a git push. No Supabase needed for sites that only use this.
+
+One-time setup in the Cloudflare dashboard:
+
+1. **Storage & Databases → D1 → Create database** (any name, e.g. `slug-dandelion`).
+2. **Pages project → Settings → Bindings → Add → D1 database**, variable name `DB`, for both Production and Preview. Redeploy.
+3. Optional: add a secret `ADMIN_KEY` to read the hosts-only notes at `/api/rsvp?key=YOUR_KEY`.
+
+The table is created automatically on first request. Every row is tagged with `CURRENT_MONTH` from `build.sh`, so changing that variable gives the new party an empty guest list — no export or wipe step.
+
+Local dev with the API:
+
+```bash
+bash build.sh && npx wrangler pages dev dist --d1 DB
+```
