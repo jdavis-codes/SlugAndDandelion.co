@@ -358,16 +358,19 @@
     requestAnimationFrame(frame);
   }
 
-  // Opening the crayons brings your own card into view, just above the box,
-  // so there is something to draw on straight away.
+  // Opening the crayons brings your own card into view, centred in the space
+  // above the box, so there is something to draw on straight away.
   function showMyCard() {
     const card = document.querySelector(".timecard.mine");
     if (!card) return;
-    const slot = card.closest(".slot").getBoundingClientRect();
+    const pocket = card.closest(".slot");
+    const u = document.querySelector(".rack-inner").clientWidth / 292;
     const boxTop = window.innerHeight - openHeight();
-    const lip = slot.top + slot.height * 0.5; // the pocket's mouth, where the card shows down to
+    // With a crayon in hand your card stands popped up: from 149 above its
+    // pocket's top edge down to the pocket's mouth, about 20 below it.
+    const middle = pocket.getBoundingClientRect().top - 64 * u;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollBy({ top: lip - (boxTop - 12), behavior: still ? "auto" : "smooth" });
+    window.scrollBy({ top: middle - boxTop / 2, behavior: still ? "auto" : "smooth" });
   }
 
   // How tall the crayon box stands at the bottom of the screen once open
