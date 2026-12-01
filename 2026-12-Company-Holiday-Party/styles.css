@@ -1,7 +1,7 @@
 :root {
-  /* The floor along the bottom of the screen: a strip of skirting board and
-     carpet, reaching down under the phone's home bar and Safari's toolbar. */
-  --floor: calc(40px + env(safe-area-inset-bottom, 0px));
+  /* The floor: a strip of skirting board and carpet only in the phone's chin,
+     the space under Safari's toolbar. Screens without one get no floor. */
+  --floor: env(safe-area-inset-bottom, 0px);
   --desk: #b2b7a8;
   --sleeve: #d8d2bd;
   --sleeve-edge: #c4bda6;
@@ -601,11 +601,11 @@ body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
 
 .floor {
   position: fixed;
-  z-index: 30; /* over the page; the boxes sit on it, in front */
+  z-index: 0; /* behind the page, so it only shows in the chin below it */
   left: 0;
   right: 0;
   bottom: 0;
   height: var(--floor);
-  background: #555 url("assets/floor.webp?v=__ASSET_VERSION__") left top / auto max(100%, 44px) repeat-x;
+  background: #555 url("assets/floor.webp?v=__ASSET_VERSION__") left top / auto 64px repeat-x;
   pointer-events: none;
 }
