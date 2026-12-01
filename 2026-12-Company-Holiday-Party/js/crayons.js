@@ -364,11 +364,11 @@
 
   box.addEventListener("click", () => three && setOpen(!open));
   eraserBox.addEventListener("click", () => three && setSpongeOpen(!spongeOpen));
-  // Click the pad sticking out of the box to take it or put it back; click
-  // the box itself to put the whole thing away.
+  // Click the pad (or anywhere around the top of the box) to take it or put
+  // it back; only a click low on the front of the box puts the box away.
   eraserUi.addEventListener("click", (event) => {
-    const fromTop = event.clientY - eraserUi.getBoundingClientRect().top;
-    if (fromTop < 86) pick(held === ERASER ? -1 : ERASER);
+    const fromBottom = eraserUi.getBoundingClientRect().bottom - event.clientY;
+    if (fromBottom > 44) pick(held === ERASER ? -1 : ERASER);
     else setSpongeOpen(false);
   });
   document.addEventListener("keydown", (event) => {
