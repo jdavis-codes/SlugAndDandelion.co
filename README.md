@@ -164,3 +164,10 @@ Local dev with the API:
 ```bash
 bash build.sh && npx wrangler pages dev dist --d1 DB
 ```
+
+### Paper textures (2026-12)
+
+The paper surfaces are photographs from Unsplash (free under the Unsplash License), cropped and made to repeat:
+
+- `paper-card.webp` — white textured paper by Olga Thelavart (`unsplash.com/photos/vS3idIiYxX0`)
+- `paper-sleeve.webp` and `paper-dark.webp` — kraft paper by Resource Boy (`unsplash.com/photos/zJBxYP-hIS8`); the dark one is the same sheet graded down to charcoal
