@@ -503,12 +503,15 @@
     // Never so big that it fills a short (sideways phone) screen. Measured
     // against the window with the browser's toolbars showing, so the box
     // doesn't grow and shrink as Safari's toolbars come and go.
-    const wide = sideBySide();
+    // Upright phones too now: the two boxes share the bottom edge, the eraser
+    // carton (smaller) at the left and the crayons in the right corner.
+    const wide = true;
     // Turned, the box reaches out sideways by half its width (foreshortened)
     // plus half its depth (seen side on); its depth is about 0.176 of its width.
     const reach = (w) => (w / 2) * Math.cos(YAW) + 0.088 * w * Math.abs(Math.sin(YAW));
     let width = Math.min(window.innerWidth - 28, 580, smallHeight() * 1.05);
-    if (wide) {
+    if (!sideBySide()) width = Math.min(width, window.innerWidth - 112); // room for the eraser box
+    if (sideBySide()) {
       // Beside the page it stands in the corner, its far right corner at the
       // screen's edge, and no wider than leaves the cards in the rack clear.
       const rack = document.querySelector(".rack-inner").getBoundingClientRect();
@@ -933,7 +936,7 @@
     };
     // On big screens the box comes out as much bigger as the crayon box does.
     // (On desktop half as big again, so it holds its own beside the crayons.)
-    const big = Math.max(1, l.width / 362) * (window.innerWidth >= 760 ? 1.3 : 1);
+    const big = sideBySide() ? Math.max(1, l.width / 362) * (window.innerWidth >= 760 ? 1.3 : 1) : 0.66;
     const S = { ...SPONGE, width: SPONGE.width * big, height: SPONGE.height * big, depth: SPONGE.depth * big };
     const rise = ease(0, 0.4);
     const hiddenRoll = S.roll;
@@ -944,11 +947,11 @@
     };
     // Out: at the bottom left of the screen, above the crayon box if that is
     // out too (on phones; on wide screens the crayons are off to the right).
-    const floor = open && !sideBySide() ? ui.offsetHeight || 0 : 0;
+    const floor = 0; // side by side with the crayons, on every screen
     sponge.lift += (floor - sponge.lift) * (1 - Math.exp(-6 * dt));
     // Beside the page it tucks into the corner, its left flap off the edge;
     // on upright phones it keeps room for that flap.
-    const rest = { x: sideBySide() ? S.width / 2 + S.depth / 4 + 10 : 14 + S.width / 2 + S.depth / 2, y: sponge.lift - S.height * 0.3 };
+    const rest = { x: S.width / 2 + S.depth / 4 + 6, y: sponge.lift - S.height * 0.3 };
     sponge.x = hidden.x + (rest.x - hidden.x) * rise;
     sponge.y = hidden.y + (rest.y - hidden.y) * rise;
     const roll = hiddenRoll * (1 - rise);
