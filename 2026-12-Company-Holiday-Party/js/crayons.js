@@ -187,7 +187,12 @@
   }
 
   function rub(event) {
-    const [x, y] = wallPoint(event);
+    // The pad is held by its corner, so it rubs a little in from the
+    // pointer, under the pad itself, turning as the pad swings.
+    const roll = sponge.pad ? sponge.pad.roll : 0;
+    const clientX = event.clientX + 24 * (Math.cos(roll) - Math.sin(roll));
+    const clientY = event.clientY - 24 * (Math.sin(roll) + Math.cos(roll));
+    const [x, y] = wallPoint({ clientX, clientY });
     let changed = false;
     const next = [];
     for (const s of wallStrokes) {
@@ -209,8 +214,8 @@
       queueWall();
     }
 
-    const card = event.target.closest && event.target.closest(".timecard");
-    const at = card && window.SDRack.point(card, event.clientX, event.clientY);
+    const card = document.elementFromPoint(clientX, clientY)?.closest(".timecard");
+    const at = card && window.SDRack.point(card, clientX, clientY);
     if (at) {
       const strokes = card.rsvp.strokes;
       const reach = RUB / (card.offsetWidth / 206); // the same reach in card units
@@ -641,7 +646,7 @@
     };
     window.addEventListener("resize", resize);
     resize();
-    return { renderer, scene, camera, crayons, box: boxParts };
+    return { THREE, renderer, scene, camera, crayons, box: boxParts };
   }
 
   function frame(now) {
@@ -755,15 +760,27 @@
       yaw,
       roll,
     };
-    const scrub = stroke && stroke.erase ? Math.sin(now / 55) * 0.45 : 0;
-    const want = held === ERASER && inHand(ERASER)
-      ? { x: pointer.x, y: height - pointer.y, z: 1900, tip: 0.3, yaw: 0, roll: 0.25 + scrub }
-      : inBox;
+    // In hand, the pad is held by its bottom left corner, right where it
+    // rubs, and scrubbing swings it back and forth about that corner. The
+    // pose below is of that corner; the pad's middle is worked out from it.
+    const { Vector3, Euler } = three.THREE;
+    const [padW, padH, padD] = S.pad;
+    const corner = new Vector3(padW / 2, padH / 2, -padD / 2); // from the corner to the middle
+    const middleFrom = (pose) => corner.clone().applyEuler(new Euler(pose.tip, pose.yaw, pose.roll, "ZXY"));
+    const scrub = stroke && stroke.erase ? Math.sin(now / 70) * 0.5 : 0;
+    let want;
+    if (held === ERASER && inHand(ERASER)) {
+      want = { x: pointer.x, y: height - pointer.y, z: 1900, tip: 0.3, yaw: 0, roll: -0.15 + scrub };
+    } else {
+      const toMiddle = middleFrom(inBox);
+      want = { ...inBox, x: inBox.x - toMiddle.x, y: inBox.y - toMiddle.y, z: inBox.z - toMiddle.z };
+    }
     const pad = (sponge.pad ??= { ...want });
     const follow = held === ERASER ? 1 - Math.exp(-22 * dt) : 1;
     for (const key of Object.keys(want)) pad[key] += (want[key] - pad[key]) * (key === "z" ? 1 : follow);
-    if (stroke && stroke.erase) Object.assign(pad, { x: want.x, y: want.y }); // exactly where it rubs
-    b.eraser.position.set(pad.x, pad.y, pad.z);
+    if (stroke && stroke.erase) Object.assign(pad, { x: want.x, y: want.y }); // the corner stays where it rubs
+    const toMiddle = middleFrom(pad);
+    b.eraser.position.set(pad.x + toMiddle.x, pad.y + toMiddle.y, pad.z + toMiddle.z);
     b.eraser.rotation.set(pad.tip, pad.yaw, pad.roll);
     b.eraser.scale.set(...S.pad);
 
