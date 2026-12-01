@@ -819,7 +819,11 @@
       pageEl.style.webkitMaskImage = pageEl.style.maskImage = "";
       return;
     }
-    const cut = window.innerHeight - pageEl.getBoundingClientRect().top;
+    // The fade slides in from below the window as a box comes out, and back
+    // down out of sight as the boxes go away, instead of switching on and off.
+    const out = Math.max(progress, spongeProgress);
+    const eased = out * out * (3 - 2 * out);
+    const cut = window.innerHeight - pageEl.getBoundingClientRect().top + (1 - eased) * (FEATHER + 20);
     const mask = `linear-gradient(to bottom, #000 0, #000 ${cut - FEATHER}px, transparent ${cut}px)`;
     pageEl.style.webkitMaskImage = pageEl.style.maskImage = mask;
   }
