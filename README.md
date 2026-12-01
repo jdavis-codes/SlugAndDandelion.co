@@ -16,7 +16,7 @@ archive/
 supabase/
   schema.sql
   archive_month.sh              ← export + wipe script
-2026-05-The-Dark-Council/       ← current month (active site)
+2026-12-Company-Holiday-Party/  ← current month (active site)
   index.html
   styles.css
   assets/
@@ -130,7 +130,7 @@ The build copies the current month's files to `dist/` and also copies `archive/`
 
 ```bash
 npx --yes browser-sync start --config bs-config.cjs
-# open http://localhost:3000/2026-08-SPORTS/
+# open http://localhost:3000/2026-12-Company-Holiday-Party/
 ```
 
 Config is not injected locally — create `js/config.js` manually from `js/config.example.js` (it's gitignored).
@@ -154,6 +154,8 @@ One-time setup in the Cloudflare dashboard:
 1. **Storage & Databases → D1 → Create database** (any name, e.g. `slug-dandelion`).
 2. **Pages project → Settings → Bindings → Add → D1 database**, variable name `DB`, for both Production and Preview. Redeploy.
 3. Optional: add a secret `ADMIN_KEY` to read the hosts-only columns (email, phone, fav color, birthday, message to the host) at `/api/rsvp?key=YOUR_KEY`.
+
+Archived sites have no database: when one that used Supabase is moved to `archive/`, export its tables to `data/*.json` (public — leave out contact details and private notes) and have its JS fall back to those files, as `archive/2026-08-SPORTS/js/rsvp.js` does.
 
 The table is created automatically on first request. Every row is tagged with `CURRENT_MONTH` from `build.sh`, so changing that variable gives the new party an empty guest list — no export or wipe step.
 

@@ -19,7 +19,7 @@ const MIME_TYPES = {
 const server = http.createServer((req, res) => {
   let reqPath = decodeURIComponent(req.url.split('?')[0]);
   if (reqPath === '/') {
-    reqPath = '/2026-08-SPORTS/referee.html';
+    reqPath = '/archive/2026-08-SPORTS/referee.html';
   }
 
   // Support serving files directly from workspace folder.
@@ -43,5 +43,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}/2026-08-SPORTS/referee.html`);
+  console.log(`Server running at http://localhost:${PORT}/archive/2026-08-SPORTS/referee.html`);
 });

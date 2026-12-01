@@ -1,0 +1,178 @@
+[
+ {
+  "id": 24,
+  "created_at": "2026-07-26T05:24:03.945309+00:00",
+  "name": "James Davis",
+  "guests": 0,
+  "section": "M",
+  "box": "C",
+  "seat": "3",
+  "jersey_number": "00",
+  "crowd_message": "Popping off 🍿"
+ },
+ {
+  "id": 27,
+  "created_at": "2026-07-26T09:10:14.479754+00:00",
+  "name": "Sully",
+  "guests": 0,
+  "section": "L",
+  "box": "B",
+  "seat": "2",
+  "jersey_number": "99",
+  "crowd_message": "Toasters will dominate the feild"
+ },
+ {
+  "id": 28,
+  "created_at": "2026-07-27T22:39:39.984287+00:00",
+  "name": "Aidan T Allen",
+  "guests": 1,
+  "section": "L",
+  "box": "A",
+  "seat": "1",
+  "jersey_number": "00",
+  "crowd_message": "I am much larger than all of you"
+ },
+ {
+  "id": 29,
+  "created_at": "2026-07-27T23:25:39.340739+00:00",
+  "name": "Owen Dray",
+  "guests": 0,
+  "section": "R",
+  "box": "B",
+  "seat": "3",
+  "jersey_number": "00",
+  "crowd_message": "Boooooooooom"
+ },
+ {
+  "id": 30,
+  "created_at": "2026-08-04T14:23:35.974267+00:00",
+  "name": "Alex",
+  "guests": 0,
+  "section": "L",
+  "box": "A",
+  "seat": "2",
+  "jersey_number": "24",
+  "crowd_message": "I am filled with rage"
+ },
+ {
+  "id": 31,
+  "created_at": "2026-08-06T02:15:10.064869+00:00",
+  "name": "milly",
+  "guests": 1,
+  "section": "M",
+  "box": "C",
+  "seat": "2",
+  "jersey_number": "03",
+  "crowd_message": "i gotta get out of this balloon"
+ },
+ {
+  "id": 32,
+  "created_at": "2026-08-06T16:15:36.457524+00:00",
+  "name": "Maggie",
+  "guests": 1,
+  "section": "L",
+  "box": "C",
+  "seat": "1",
+  "jersey_number": "00",
+  "crowd_message": "Im an athletic Liability"
+ },
+ {
+  "id": 33,
+  "created_at": "2026-08-08T00:42:17.597296+00:00",
+  "name": "Arianne",
+  "guests": 0,
+  "section": "L",
+  "box": "A",
+  "seat": "3",
+  "jersey_number": "99",
+  "crowd_message": "woot, sports ball"
+ },
+ {
+  "id": 34,
+  "created_at": "2026-08-10T21:23:22.074966+00:00",
+  "name": "Scar",
+  "guests": 0,
+  "section": "L",
+  "box": "C",
+  "seat": "2",
+  "jersey_number": "00",
+  "crowd_message": "I bet all my money on this"
+ },
+ {
+  "id": 35,
+  "created_at": "2026-08-11T01:41:12.202496+00:00",
+  "name": "Nicholas woodward",
+  "guests": 1,
+  "section": "L",
+  "box": "D",
+  "seat": "1",
+  "jersey_number": "13",
+  "crowd_message": "YARMOOGA! BAHOO MAGOOGA DOBA?"
+ },
+ {
+  "id": 36,
+  "created_at": "2026-08-13T01:55:08.876078+00:00",
+  "name": "Lauren",
+  "guests": 0,
+  "section": "L",
+  "box": "B",
+  "seat": "3",
+  "jersey_number": "83",
+  "crowd_message": "never once played sportBall"
+ },
+ {
+  "id": 37,
+  "created_at": "2026-08-13T01:56:29.825155+00:00",
+  "name": "Lucas Gruner",
+  "guests": 1,
+  "section": "L",
+  "box": "B",
+  "seat": "4",
+  "jersey_number": "00",
+  "crowd_message": "Cant teach an old sport new ball"
+ },
+ {
+  "id": 38,
+  "created_at": "2026-08-13T02:40:45.081814+00:00",
+  "name": "Olivia",
+  "guests": 2,
+  "section": "L",
+  "box": "B",
+  "seat": "1",
+  "jersey_number": "99",
+  "crowd_message": "Team player❌ team hinderance ✅"
+ },
+ {
+  "id": 39,
+  "created_at": "2026-08-14T03:02:47.307794+00:00",
+  "name": "Luke",
+  "guests": 1,
+  "section": "M",
+  "box": "B",
+  "seat": "3",
+  "jersey_number": "00",
+  "crowd_message": "put 'em in the dog house Jenny!!"
+ },
+ {
+  "id": 40,
+  "created_at": "2026-08-14T16:33:03.10292+00:00",
+  "name": "Ben",
+  "guests": 0,
+  "section": "L",
+  "box": "C",
+  "seat": "3",
+  "jersey_number": "99",
+  "crowd_message": "Bring team toast the w"
+ },
+ {
+  "id": 41,
+  "created_at": "2026-08-14T22:53:19.92003+00:00",
+  "name": "Jay campos",
+  "guests": 1,
+  "section": "L",
+  "box": "D",
+  "seat": "2",
+  "jersey_number": "76",
+  "crowd_message": "LETS GO TEAM VIVAAAAAAAAAA!!!!"
+ }
+]

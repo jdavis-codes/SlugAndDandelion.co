@@ -1,0 +1,962 @@
+[
+ {
+  "id": 1,
+  "first_seen": "2026-07-27T18:48:36.314789+00:00",
+  "last_seen": "2026-07-28T14:21:19.497741+00:00",
+  "visit_count": 118,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 3,
+  "first_seen": "2026-07-27T18:49:28.054939+00:00",
+  "last_seen": "2026-07-27T22:10:40.578237+00:00",
+  "visit_count": 63,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 16,
+  "first_seen": "2026-07-27T18:53:17.48942+00:00",
+  "last_seen": "2026-07-27T21:05:48.475401+00:00",
+  "visit_count": 9,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 56,
+  "first_seen": "2026-07-27T20:37:33.467632+00:00",
+  "last_seen": "2026-09-11T18:02:27.11252+00:00",
+  "visit_count": 25,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 59,
+  "first_seen": "2026-07-27T20:38:47.250515+00:00",
+  "last_seen": "2026-08-04T21:34:17.391491+00:00",
+  "visit_count": 6,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 184,
+  "first_seen": "2026-07-27T21:23:31.009741+00:00",
+  "last_seen": "2026-08-25T03:43:18.218276+00:00",
+  "visit_count": 40,
+  "toasters_clicks": 0,
+  "poppers_clicks": 2
+ },
+ {
+  "id": 204,
+  "first_seen": "2026-07-27T22:38:24.878784+00:00",
+  "last_seen": "2026-07-27T22:38:34.207621+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 2,
+  "poppers_clicks": 2
+ },
+ {
+  "id": 212,
+  "first_seen": "2026-07-27T23:23:59.9795+00:00",
+  "last_seen": "2026-08-11T23:17:14.469059+00:00",
+  "visit_count": 3,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 214,
+  "first_seen": "2026-07-28T00:55:51.695435+00:00",
+  "last_seen": "2026-08-15T17:46:34.581366+00:00",
+  "visit_count": 2,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 226,
+  "first_seen": "2026-07-28T22:41:52.331957+00:00",
+  "last_seen": "2026-07-28T22:41:52.331957+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 231,
+  "first_seen": "2026-07-29T06:33:46.530395+00:00",
+  "last_seen": "2026-07-29T06:33:49.358492+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 1,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 234,
+  "first_seen": "2026-07-30T01:12:23.254193+00:00",
+  "last_seen": "2026-07-30T01:12:23.254193+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 235,
+  "first_seen": "2026-07-30T01:15:31.98559+00:00",
+  "last_seen": "2026-07-30T01:15:31.98559+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 240,
+  "first_seen": "2026-07-30T02:13:29.713451+00:00",
+  "last_seen": "2026-07-30T02:13:29.713451+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 241,
+  "first_seen": "2026-07-30T14:47:04.031634+00:00",
+  "last_seen": "2026-08-14T23:02:03.249402+00:00",
+  "visit_count": 13,
+  "toasters_clicks": 54,
+  "poppers_clicks": 5
+ },
+ {
+  "id": 303,
+  "first_seen": "2026-07-30T17:12:31.985929+00:00",
+  "last_seen": "2026-07-30T17:12:31.985929+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 304,
+  "first_seen": "2026-07-31T07:35:36.230945+00:00",
+  "last_seen": "2026-07-31T07:35:36.230945+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 305,
+  "first_seen": "2026-07-31T12:02:19.370619+00:00",
+  "last_seen": "2026-07-31T12:02:19.370619+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 310,
+  "first_seen": "2026-07-31T22:19:41.907922+00:00",
+  "last_seen": "2026-07-31T22:19:41.907922+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 311,
+  "first_seen": "2026-07-31T22:19:49.73491+00:00",
+  "last_seen": "2026-08-01T01:57:35.813035+00:00",
+  "visit_count": 2,
+  "toasters_clicks": 1,
+  "poppers_clicks": 2
+ },
+ {
+  "id": 318,
+  "first_seen": "2026-08-01T20:38:44.984051+00:00",
+  "last_seen": "2026-08-15T18:39:01.146641+00:00",
+  "visit_count": 6,
+  "toasters_clicks": 2,
+  "poppers_clicks": 3
+ },
+ {
+  "id": 327,
+  "first_seen": "2026-08-02T17:01:39.577528+00:00",
+  "last_seen": "2026-08-02T17:02:07.602543+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 1,
+  "poppers_clicks": 1
+ },
+ {
+  "id": 330,
+  "first_seen": "2026-08-04T00:51:55.389212+00:00",
+  "last_seen": "2026-08-17T12:41:16.913144+00:00",
+  "visit_count": 21,
+  "toasters_clicks": 6,
+  "poppers_clicks": 2
+ },
+ {
+  "id": 334,
+  "first_seen": "2026-08-04T03:38:31.163025+00:00",
+  "last_seen": "2026-08-04T03:38:31.163025+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 335,
+  "first_seen": "2026-08-04T04:17:59.351005+00:00",
+  "last_seen": "2026-08-04T04:17:59.351005+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 336,
+  "first_seen": "2026-08-04T04:17:59.376607+00:00",
+  "last_seen": "2026-08-04T04:17:59.376607+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 337,
+  "first_seen": "2026-08-04T14:16:25.707518+00:00",
+  "last_seen": "2026-08-04T19:52:38.242983+00:00",
+  "visit_count": 3,
+  "toasters_clicks": 2,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 345,
+  "first_seen": "2026-08-04T15:23:37.088519+00:00",
+  "last_seen": "2026-09-06T19:42:58.651475+00:00",
+  "visit_count": 20,
+  "toasters_clicks": 3,
+  "poppers_clicks": 1
+ },
+ {
+  "id": 355,
+  "first_seen": "2026-08-05T13:18:51.915999+00:00",
+  "last_seen": "2026-08-05T13:20:22.878169+00:00",
+  "visit_count": 2,
+  "toasters_clicks": 0,
+  "poppers_clicks": 5
+ },
+ {
+  "id": 365,
+  "first_seen": "2026-08-05T20:06:03.329619+00:00",
+  "last_seen": "2026-08-05T20:06:03.329619+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 366,
+  "first_seen": "2026-08-05T20:06:07.511374+00:00",
+  "last_seen": "2026-08-15T19:10:26.002276+00:00",
+  "visit_count": 3,
+  "toasters_clicks": 2,
+  "poppers_clicks": 1
+ },
+ {
+  "id": 370,
+  "first_seen": "2026-08-06T02:09:57.531841+00:00",
+  "last_seen": "2026-08-06T02:14:01.755111+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 2,
+  "poppers_clicks": 12
+ },
+ {
+  "id": 386,
+  "first_seen": "2026-08-06T16:05:02.5248+00:00",
+  "last_seen": "2026-08-06T16:05:02.5248+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 387,
+  "first_seen": "2026-08-06T16:18:29.931116+00:00",
+  "last_seen": "2026-08-06T16:18:33.560222+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 2
+ },
+ {
+  "id": 392,
+  "first_seen": "2026-08-06T17:13:47.351661+00:00",
+  "last_seen": "2026-08-06T17:13:47.351661+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 393,
+  "first_seen": "2026-08-06T17:29:40.269811+00:00",
+  "last_seen": "2026-08-06T17:29:40.269811+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 395,
+  "first_seen": "2026-08-06T18:22:22.61808+00:00",
+  "last_seen": "2026-08-07T00:48:13.590145+00:00",
+  "visit_count": 4,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 397,
+  "first_seen": "2026-08-06T20:11:36.460299+00:00",
+  "last_seen": "2026-08-11T18:30:04.248831+00:00",
+  "visit_count": 5,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 409,
+  "first_seen": "2026-08-07T17:55:50.985176+00:00",
+  "last_seen": "2026-08-07T17:55:50.985176+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 410,
+  "first_seen": "2026-08-08T00:37:29.926791+00:00",
+  "last_seen": "2026-08-08T00:42:15.23122+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 2
+ },
+ {
+  "id": 416,
+  "first_seen": "2026-08-08T12:37:00.830958+00:00",
+  "last_seen": "2026-08-08T12:37:00.830958+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 420,
+  "first_seen": "2026-08-09T17:30:32.542904+00:00",
+  "last_seen": "2026-08-09T17:30:32.542904+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 428,
+  "first_seen": "2026-08-10T11:57:48.496456+00:00",
+  "last_seen": "2026-08-10T11:57:48.496456+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 433,
+  "first_seen": "2026-08-10T21:20:45.734674+00:00",
+  "last_seen": "2026-08-10T21:21:54.318601+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 1
+ },
+ {
+  "id": 435,
+  "first_seen": "2026-08-11T01:35:00.977154+00:00",
+  "last_seen": "2026-08-11T02:45:40.425788+00:00",
+  "visit_count": 4,
+  "toasters_clicks": 4,
+  "poppers_clicks": 4
+ },
+ {
+  "id": 453,
+  "first_seen": "2026-08-12T01:28:24.701615+00:00",
+  "last_seen": "2026-08-14T23:45:13.805625+00:00",
+  "visit_count": 5,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 456,
+  "first_seen": "2026-08-12T11:55:05.488504+00:00",
+  "last_seen": "2026-08-12T11:55:05.488504+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 459,
+  "first_seen": "2026-08-13T01:43:27.202764+00:00",
+  "last_seen": "2026-08-15T17:50:04.90198+00:00",
+  "visit_count": 6,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 460,
+  "first_seen": "2026-08-13T01:46:01.105441+00:00",
+  "last_seen": "2026-08-15T14:54:26.071372+00:00",
+  "visit_count": 4,
+  "toasters_clicks": 2,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 463,
+  "first_seen": "2026-08-13T01:54:14.698406+00:00",
+  "last_seen": "2026-08-13T01:54:14.698406+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 468,
+  "first_seen": "2026-08-13T02:08:47.637666+00:00",
+  "last_seen": "2026-08-13T02:08:47.637666+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 474,
+  "first_seen": "2026-08-13T03:13:03.581056+00:00",
+  "last_seen": "2026-08-13T03:13:03.581056+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 485,
+  "first_seen": "2026-08-14T02:55:22.972871+00:00",
+  "last_seen": "2026-08-14T02:55:22.972871+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 487,
+  "first_seen": "2026-08-14T12:07:01.64691+00:00",
+  "last_seen": "2026-08-17T13:04:06.675647+00:00",
+  "visit_count": 7,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 488,
+  "first_seen": "2026-08-14T14:38:56.996438+00:00",
+  "last_seen": "2026-08-14T14:39:54.653001+00:00",
+  "visit_count": 3,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 491,
+  "first_seen": "2026-08-14T14:58:41.741831+00:00",
+  "last_seen": "2026-08-14T14:58:41.741831+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 492,
+  "first_seen": "2026-08-14T16:23:41.645067+00:00",
+  "last_seen": "2026-08-14T16:29:08.341221+00:00",
+  "visit_count": 2,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 493,
+  "first_seen": "2026-08-14T16:23:41.821548+00:00",
+  "last_seen": "2026-08-14T16:23:41.821548+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 496,
+  "first_seen": "2026-08-14T17:12:48.798679+00:00",
+  "last_seen": "2026-08-14T21:31:37.032391+00:00",
+  "visit_count": 2,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 500,
+  "first_seen": "2026-08-14T22:10:33.136044+00:00",
+  "last_seen": "2026-08-14T22:10:33.136044+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 501,
+  "first_seen": "2026-08-14T22:19:33.850721+00:00",
+  "last_seen": "2026-08-14T22:19:33.850721+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 502,
+  "first_seen": "2026-08-14T22:50:23.072688+00:00",
+  "last_seen": "2026-08-16T14:11:33.806101+00:00",
+  "visit_count": 3,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 508,
+  "first_seen": "2026-08-15T00:12:14.544307+00:00",
+  "last_seen": "2026-08-15T00:12:14.544307+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 509,
+  "first_seen": "2026-08-15T00:14:21.111495+00:00",
+  "last_seen": "2026-08-17T15:01:23.718092+00:00",
+  "visit_count": 9,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 515,
+  "first_seen": "2026-08-15T00:17:22.679193+00:00",
+  "last_seen": "2026-08-15T00:20:29.017253+00:00",
+  "visit_count": 9,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 528,
+  "first_seen": "2026-08-15T12:52:02.479849+00:00",
+  "last_seen": "2026-08-15T12:52:02.479849+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 529,
+  "first_seen": "2026-08-15T13:09:21.836486+00:00",
+  "last_seen": "2026-08-15T13:09:21.836486+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 530,
+  "first_seen": "2026-08-15T13:15:14.757986+00:00",
+  "last_seen": "2026-08-15T13:15:14.757986+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 533,
+  "first_seen": "2026-08-15T15:36:53.982891+00:00",
+  "last_seen": "2026-08-17T23:19:56.052268+00:00",
+  "visit_count": 5,
+  "toasters_clicks": 1,
+  "poppers_clicks": 3
+ },
+ {
+  "id": 534,
+  "first_seen": "2026-08-15T15:37:08.159093+00:00",
+  "last_seen": "2026-08-15T15:37:08.159093+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 536,
+  "first_seen": "2026-08-15T15:40:12.601831+00:00",
+  "last_seen": "2026-08-15T15:40:12.601831+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 538,
+  "first_seen": "2026-08-15T16:43:49.650835+00:00",
+  "last_seen": "2026-08-15T16:43:49.650835+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 542,
+  "first_seen": "2026-08-15T17:42:36.889425+00:00",
+  "last_seen": "2026-08-15T17:42:36.889425+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 548,
+  "first_seen": "2026-08-15T18:11:49.173694+00:00",
+  "last_seen": "2026-08-15T18:11:49.173694+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 560,
+  "first_seen": "2026-08-15T22:55:55.74654+00:00",
+  "last_seen": "2026-08-15T22:55:55.74654+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 561,
+  "first_seen": "2026-08-16T00:01:10.670417+00:00",
+  "last_seen": "2026-08-16T00:01:10.670417+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 568,
+  "first_seen": "2026-08-17T14:19:40.048695+00:00",
+  "last_seen": "2026-08-17T14:19:40.048695+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 569,
+  "first_seen": "2026-08-17T14:21:44.920101+00:00",
+  "last_seen": "2026-08-17T14:21:44.920101+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 570,
+  "first_seen": "2026-08-17T14:21:44.968244+00:00",
+  "last_seen": "2026-08-17T14:21:44.968244+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 577,
+  "first_seen": "2026-08-18T00:57:21.823768+00:00",
+  "last_seen": "2026-08-18T00:57:21.823768+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 578,
+  "first_seen": "2026-08-18T04:35:49.422306+00:00",
+  "last_seen": "2026-08-18T04:35:49.422306+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 579,
+  "first_seen": "2026-08-18T19:57:40.075773+00:00",
+  "last_seen": "2026-08-18T19:57:40.075773+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 580,
+  "first_seen": "2026-08-18T20:12:47.659563+00:00",
+  "last_seen": "2026-08-18T20:12:47.659563+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 581,
+  "first_seen": "2026-08-20T06:18:09.954801+00:00",
+  "last_seen": "2026-08-20T06:18:09.954801+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 582,
+  "first_seen": "2026-08-20T06:18:30.215451+00:00",
+  "last_seen": "2026-08-20T06:18:30.215451+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 583,
+  "first_seen": "2026-08-20T06:18:30.327182+00:00",
+  "last_seen": "2026-08-20T06:18:30.327182+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 584,
+  "first_seen": "2026-08-20T06:18:35.906824+00:00",
+  "last_seen": "2026-08-20T06:18:35.906824+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 585,
+  "first_seen": "2026-08-20T06:18:36.847839+00:00",
+  "last_seen": "2026-08-20T06:18:36.847839+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 586,
+  "first_seen": "2026-08-20T12:32:11.268243+00:00",
+  "last_seen": "2026-08-20T12:32:11.268243+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 588,
+  "first_seen": "2026-08-21T16:47:22.370682+00:00",
+  "last_seen": "2026-08-21T16:47:22.370682+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 589,
+  "first_seen": "2026-08-21T17:15:54.66291+00:00",
+  "last_seen": "2026-08-21T17:15:54.66291+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 590,
+  "first_seen": "2026-08-22T06:17:08.637762+00:00",
+  "last_seen": "2026-08-22T06:17:08.637762+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 591,
+  "first_seen": "2026-08-24T09:30:40.644065+00:00",
+  "last_seen": "2026-08-24T09:30:40.644065+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 592,
+  "first_seen": "2026-08-24T09:44:37.829803+00:00",
+  "last_seen": "2026-08-24T09:44:37.829803+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 594,
+  "first_seen": "2026-08-27T16:31:59.082017+00:00",
+  "last_seen": "2026-08-27T16:31:59.082017+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 595,
+  "first_seen": "2026-08-30T05:22:17.487251+00:00",
+  "last_seen": "2026-08-30T05:22:17.487251+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 596,
+  "first_seen": "2026-08-30T19:02:20.12753+00:00",
+  "last_seen": "2026-08-30T19:02:20.12753+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 597,
+  "first_seen": "2026-08-30T19:42:03.606056+00:00",
+  "last_seen": "2026-08-30T19:42:03.606056+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 598,
+  "first_seen": "2026-08-31T03:59:49.912668+00:00",
+  "last_seen": "2026-08-31T03:59:49.912668+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 599,
+  "first_seen": "2026-08-31T20:55:47.874506+00:00",
+  "last_seen": "2026-08-31T20:55:47.874506+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 600,
+  "first_seen": "2026-08-31T20:55:49.390304+00:00",
+  "last_seen": "2026-08-31T20:55:49.390304+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 601,
+  "first_seen": "2026-09-01T04:17:41.396598+00:00",
+  "last_seen": "2026-09-01T04:17:41.396598+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 602,
+  "first_seen": "2026-09-06T16:08:08.84369+00:00",
+  "last_seen": "2026-09-06T16:08:08.84369+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 604,
+  "first_seen": "2026-09-08T19:30:23.342045+00:00",
+  "last_seen": "2026-09-08T19:30:23.342045+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 605,
+  "first_seen": "2026-09-08T22:31:25.875467+00:00",
+  "last_seen": "2026-09-08T22:31:25.875467+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 606,
+  "first_seen": "2026-09-09T06:23:58.926394+00:00",
+  "last_seen": "2026-09-09T06:23:58.926394+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 607,
+  "first_seen": "2026-09-09T18:26:22.286619+00:00",
+  "last_seen": "2026-09-09T18:26:22.286619+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 608,
+  "first_seen": "2026-09-09T18:26:28.417249+00:00",
+  "last_seen": "2026-09-09T18:26:28.417249+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 609,
+  "first_seen": "2026-09-09T18:44:49.891545+00:00",
+  "last_seen": "2026-09-09T18:44:49.891545+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 611,
+  "first_seen": "2026-09-10T03:04:18.355001+00:00",
+  "last_seen": "2026-09-10T03:04:18.355001+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 612,
+  "first_seen": "2026-09-10T05:30:51.109922+00:00",
+  "last_seen": "2026-09-10T05:30:51.109922+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 613,
+  "first_seen": "2026-09-10T05:46:44.179699+00:00",
+  "last_seen": "2026-09-10T05:46:44.179699+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 614,
+  "first_seen": "2026-09-11T00:13:54.256191+00:00",
+  "last_seen": "2026-09-11T00:19:59.104978+00:00",
+  "visit_count": 2,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 616,
+  "first_seen": "2026-09-11T01:54:16.420898+00:00",
+  "last_seen": "2026-09-11T01:54:16.420898+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 617,
+  "first_seen": "2026-09-11T12:03:21.018558+00:00",
+  "last_seen": "2026-09-11T12:03:21.018558+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 620,
+  "first_seen": "2026-09-11T20:30:34.045886+00:00",
+  "last_seen": "2026-09-11T20:30:34.045886+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 621,
+  "first_seen": "2026-09-12T21:59:35.883981+00:00",
+  "last_seen": "2026-09-12T21:59:57.464926+00:00",
+  "visit_count": 3,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 624,
+  "first_seen": "2026-09-12T22:27:58.111264+00:00",
+  "last_seen": "2026-09-12T22:27:58.111264+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 625,
+  "first_seen": "2026-09-12T22:43:52.493118+00:00",
+  "last_seen": "2026-09-12T22:43:52.493118+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ },
+ {
+  "id": 626,
+  "first_seen": "2026-09-13T00:47:10.030799+00:00",
+  "last_seen": "2026-09-13T00:47:10.030799+00:00",
+  "visit_count": 1,
+  "toasters_clicks": 0,
+  "poppers_clicks": 0
+ }
+]

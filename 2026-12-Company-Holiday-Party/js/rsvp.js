@@ -30,8 +30,11 @@
   const PHOTO_WIDTH = 292;
   const LIP = 20.7; // how far below a slot's top edge the pocket's lip is
   const LEAN = 0.13; // cards lean with the rack: sideways drift per unit of height
-  // Spare pockets (past 24 RSVPs) repeat the top pocket, stacked above it.
-  const SPARE = { top: 60.739, pitch: 47.646, drift: 0.017 };
+  // Spare pockets (past 24 RSVPs) go in mid-rack: the photo is split along
+  // the top edge of pocket 12 and copies of that pocket fill the gap.
+  // at: pockets above the split; top/slope: the split line; pitch: height of
+  // one spare; drift: how far the rack wanders sideways per unit of height.
+  const SPARE = { at: 11, top: 551.102, slope: 0.1814, pitch: 44.5, drift: 0.01 };
   const MIN_SLOTS = POCKETS.length; // the whole photo is always shown
 
   const form = document.getElementById("rsvp-form");
@@ -41,7 +44,8 @@
   const signatureEl = document.getElementById("signature");
   const button = form.querySelector("button");
   const rackEl = document.querySelector(".rack-inner");
-  const photoEl = document.querySelector(".rack-photo");
+  const upperEl = document.getElementById("rack-upper");
+  const lowerEl = document.getElementById("rack-lower");
   const extrasEl = document.getElementById("rack-extras");
   const attendanceEl = document.querySelector(".attendance");
   const filedEl = document.getElementById("filed");
@@ -61,36 +65,32 @@
     return `translate(calc(${x} * var(--u)), calc(${y} * var(--u))) matrix(1, ${slope}, ${lean}, ${scale}, 0, 0)`;
   }
 
-  // The geometry of row `row` (0 = top) when `spares` spare pockets sit above the photo.
+  // The geometry of row `row` (0 = top) when the rack holds `spares` spare pockets.
   function frameFor(row, spares) {
-    const down = spares * SPARE.pitch; // the photo starts this far down
-    if (row >= spares) {
-      const [x, y, slope, scale] = POCKETS[row - spares];
-      return { x: x - LEAN * scale * LIP, y: y + down, slope, scale, lean: LEAN };
-    }
-    const up = (spares - row) * SPARE.pitch;
-    const [x, y, slope, scale] = POCKETS[0];
-    return { x: x - LEAN * scale * LIP - up * SPARE.drift, y: y + down - up, slope, scale, lean: LEAN };
+    // Rows above the split are untouched; spares repeat the pocket at the
+    // split, each one lower; everything after is pushed down past them.
+    const pushed = row < SPARE.at ? 0 : Math.min(row - SPARE.at, spares);
+    const [x, y, slope, scale] = POCKETS[row - pushed];
+    const down = pushed * SPARE.pitch;
+    return { x: x - LEAN * scale * LIP + down * SPARE.drift, y: y + down, slope, scale, lean: LEAN };
   }
 
-  // Spare pockets and a moved-up top cap, drawn only past 24 RSVPs.
+  // Split the photo and fill the gap with spare pockets, only past 24 RSVPs.
   function drawSpares(spares) {
-    const [, , slope, scale] = POCKETS[0];
     const down = spares * SPARE.pitch;
+    const left = `calc(${SPARE.top} * var(--u))`;
+    const right = `calc(${SPARE.top + SPARE.slope * PHOTO_WIDTH} * var(--u))`;
     extrasEl.replaceChildren();
     rackEl.style.setProperty("--extra", down);
-    photoEl.style.clipPath = spares
-      ? `polygon(0 calc(${SPARE.top} * var(--u)), 100% calc(${SPARE.top + slope * PHOTO_WIDTH} * var(--u)), 100% 100%, 0 100%)`
-      : "";
-    if (!spares) return;
-    for (let i = 1; i <= spares; i++) {
+    upperEl.style.clipPath = spares ? `polygon(0 0, 100% 0, 100% ${right}, 0 ${left})` : "";
+    lowerEl.hidden = !spares;
+    lowerEl.style.clipPath = `polygon(0 ${left}, 100% ${right}, 100% 100%, 0 100%)`;
+    lowerEl.style.transform = `translate(calc(${down * SPARE.drift} * var(--u)), calc(${down} * var(--u)))`;
+    for (let i = 0; i < spares; i++) {
       const tile = el("div", "rack-tile");
-      tile.style.transform = place(-i * SPARE.pitch * SPARE.drift, SPARE.top + down - i * SPARE.pitch, slope, 0, scale);
+      tile.style.transform = place(i * SPARE.pitch * SPARE.drift, SPARE.top + i * SPARE.pitch, SPARE.slope, 0, 1);
       extrasEl.append(tile);
     }
-    const cap = el("div", "rack-cap");
-    cap.style.transform = place(-spares * SPARE.pitch * SPARE.drift, SPARE.top - 75 * scale, slope, 0, scale);
-    extrasEl.append(cap);
   }
 
   function el(tag, className, text) {
