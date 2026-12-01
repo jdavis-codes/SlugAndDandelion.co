@@ -504,7 +504,18 @@
     // Never so big that it fills a short (sideways phone) screen. Measured
     // against the window with the browser's toolbars showing, so the box
     // doesn't grow and shrink as Safari's toolbars come and go.
-    const width = Math.min(window.innerWidth - 28, 580, smallHeight() * 1.05);
+    const wide = sideBySide();
+    // Turned, the box reaches out sideways by half its width (foreshortened)
+    // plus half its depth (seen side on); its depth is about 0.176 of its width.
+    const reach = (w) => (w / 2) * Math.cos(YAW) + 0.088 * w * Math.abs(Math.sin(YAW));
+    let width = Math.min(window.innerWidth - 28, 580, smallHeight() * 1.05);
+    if (wide) {
+      // Beside the page it stands in the corner, its far right corner at the
+      // screen's edge, and no wider than leaves the cards in the rack clear.
+      const rack = document.querySelector(".rack-inner").getBoundingClientRect();
+      const cards = rack.left + (rack.width * 226) / 292; // where the cards end
+      width = Math.max(200, Math.min(width, (window.innerWidth - cards - 4) / (2 * reach(1))));
+    }
     // Sixteen crayons a row in three compartments (5, 6, 5) with dividers between.
     const gap = (width - 12) / (PER_ROW + 1);
     const radius = gap * 0.45;
@@ -514,11 +525,7 @@
     const step = gap * 0.6; // the back tier stands this much higher
     // With room beside the page the crayons come out in the bottom right
     // corner; on upright phones, in the middle of the bottom edge.
-    const wide = sideBySide();
-    // (Tucked right into the corner to keep the middle clear.)
-    // (Turned with its right side towards you, its right end sits further out
-    // than half its width, so it is pulled in by its depth too.)
-    const centre = wide ? window.innerWidth - (width / 2) * Math.cos(YAW) - depth * 0.6 - 10 : window.innerWidth / 2;
+    const centre = wide ? window.innerWidth - reach(width) : window.innerWidth / 2;
     const l = { width, height, back, depth, gap, radius, step, centre, rest: -height * 0.34 };
     l.pageBelow = isParked() ? 0 : pageHeight() - scroller.scrollTop - window.innerHeight;
     // Hidden: sunk below the bottom of the page at the right, rolled so that
@@ -921,7 +928,7 @@
     };
     // On big screens the box comes out as much bigger as the crayon box does.
     // (On desktop half as big again, so it holds its own beside the crayons.)
-    const big = Math.max(1, l.width / 362) * (window.innerWidth >= 760 ? 1.5 : 1);
+    const big = Math.max(1, l.width / 362) * (window.innerWidth >= 760 ? 1.3 : 1);
     const S = { ...SPONGE, width: SPONGE.width * big, height: SPONGE.height * big, depth: SPONGE.depth * big };
     const rise = ease(0, 0.4);
     const hiddenRoll = S.roll;
