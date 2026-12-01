@@ -644,6 +644,7 @@
     const flap = (hingeX, hingeZ, stack, outline) => {
       const hinge = new THREE.Group();
       hinge.position.set(hingeX, S.height + stack, hingeZ);
+      hinge.userData.stack = stack; // lifted a hair so shut flaps don't fight; dropped once open
       // outline: corners as [x, z] from the hinge, flat in the opening.
       const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)));
       const geometry = new THREE.ShapeGeometry(shape);
@@ -817,6 +818,12 @@
     f.left.rotation.z = flat * sides;
     f.right.rotation.z = -flat * sides;
     f.front.rotation.x = flat * ease(0.64, 0.82);
+    // Shut, flaps are stacked a hair above the box so they don't flicker into
+    // each other; as each opens it drops onto the box's edge so no gap shows.
+    for (const hinge of Object.values(f)) {
+      const opened = Math.min(1, (Math.abs(hinge.rotation.x) + Math.abs(hinge.rotation.z)) / 0.3);
+      hinge.position.y = S.height + hinge.userData.stack * (1 - opened);
+    }
     if (spongeOpen && spongeProgress === 1) {
       eraserUi.hidden = false;
       eraserUi.style.bottom = `${Math.max(0, Math.round(sponge.lift))}px`;
