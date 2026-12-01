@@ -39,6 +39,17 @@
       card.style.setProperty("--tilt", `${((number * 37) % 9 - 4) * 0.3}deg`);
       card.style.setProperty("--nudge", `${((number * 53) % 7) - 3}`);
 
+      card.setAttribute("role", "button");
+      card.tabIndex = 0;
+      card.setAttribute("aria-label", `Pull ${rsvp.name}'s card`);
+      card.addEventListener("click", () => pullCard(card, number, rsvp));
+      card.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          pullCard(card, number, rsvp);
+        }
+      });
+
       const name = document.createElement("span");
       name.className = "timecard-name";
       name.textContent = rsvp.guests ? `${rsvp.name} +${rsvp.guests}` : rsvp.name;
@@ -82,6 +93,92 @@
     }
   }
 
+  // ── Pulling a card out of the rack ─────────────────────────────────────────
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  // Where the big card has to sit to look like it is still in its pocket.
+  function pocketTransform(source, panel) {
+    const from = source.getBoundingClientRect();
+    const dx = from.left + from.width / 2 - window.innerWidth / 2;
+    const dy = from.top + from.height / 2 - window.innerHeight / 2;
+    const scale = from.width / panel.offsetWidth;
+    return `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) skewY(${RACK_SKEW}) scale(${scale})`;
+  }
+
+  let pulled = null;
+
+  function pullCard(source, number, rsvp) {
+    if (pulled || source.classList.contains("pre")) return;
+    const animate = !reducedMotion();
+
+    const backdrop = el("div", "pull-backdrop");
+    const panel = el("div", "pulled-card");
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-label", `${rsvp.name}'s card`);
+
+    panel.append(el("div", "logo"));
+    const list = el("dl");
+    for (const [label, value] of [
+      ["No.", String(number).padStart(2, "0")],
+      ["Name", rsvp.guests ? `${rsvp.name} +${rsvp.guests}` : rsvp.name],
+      ["Position", rsvp.position || ""],
+      ["Dept.", rsvp.dept || ""],
+    ]) {
+      list.append(el("dt", "", label), el("dd", "", value));
+    }
+    panel.append(list);
+    panel.append(el("h3", "", "Message to the Boss"));
+    panel.append(el("p", rsvp.boss_message ? "boss-message" : "boss-message none", rsvp.boss_message || "Nothing to report."));
+    const close = el("button", "text-button", "Put it back");
+    close.type = "button";
+    panel.append(close);
+
+    document.body.append(backdrop, panel);
+    pulled = { source, panel, backdrop };
+    close.addEventListener("click", putBack);
+    backdrop.addEventListener("click", putBack);
+
+    if (animate) {
+      panel.style.transition = "none";
+      panel.style.transform = pocketTransform(source, panel);
+      panel.getBoundingClientRect(); // start from the pocket
+      panel.style.transition = "";
+      panel.style.transform = "";
+    }
+    source.classList.add("pulled");
+    backdrop.classList.add("open");
+    close.focus({ preventScroll: true });
+  }
+
+  async function putBack() {
+    if (!pulled) return;
+    const { source, panel, backdrop } = pulled;
+    pulled = null;
+    backdrop.classList.remove("open");
+    if (!reducedMotion() && source.isConnected) {
+      source.classList.remove("pulled");
+      const home = pocketTransform(source, panel);
+      source.classList.add("pulled");
+      panel.style.transform = home;
+      await wait(430);
+    }
+    source.classList.remove("pulled");
+    panel.remove();
+    backdrop.remove();
+    if (source.isConnected) source.focus({ preventScroll: true });
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") putBack();
+  });
+
   // ── Filing animation ──────────────────────────────────────────────────────
 
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -95,8 +192,8 @@
     ghost.setAttribute("aria-hidden", "true");
     ghost.removeAttribute("id");
     ghost.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
-    const originals = form.querySelectorAll("input");
-    ghost.querySelectorAll("input").forEach((input, i) => {
+    const originals = form.querySelectorAll("input, textarea");
+    ghost.querySelectorAll("input, textarea").forEach((input, i) => {
       input.value = originals[i].value;
       input.checked = originals[i].checked;
       input.tabIndex = -1;
@@ -229,6 +326,8 @@
           dept: fields.dept.value,
           fav_color: fields.fav_color.value,
           birthday: fields.birthday.value,
+          message: fields.message.value,
+          boss_message: fields.boss_message.value,
           email: fields.email.value,
           phone: fields.phone.value,
         }),
