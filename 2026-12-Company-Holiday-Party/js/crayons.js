@@ -340,7 +340,7 @@
   // position is where its tip is.
 
   const TIP = 0.62; // how far the box is tipped towards the viewer (radians)
-  const YAW = 0.3; // and how far it is turned to the side
+  const YAW = -0.3; // and how far it is turned to the side (its right side towards you)
   const LENGTH = 19.75; // a crayon's length, in radii
 
   let three = null; // { renderer, scene, camera, crayons, box } once loaded
@@ -427,7 +427,7 @@
   // The box of magic erasers hides in the other corner and works the same
   // way: click the corner and it comes up, its four top flaps open one after
   // another (the back one, the two sides, then the front), and a pad slides up.
-  const SPONGE = { width: 150, height: 135, depth: 56, pad: [72, 132, 30], tip: 0.5, yaw: -0.35, roll: -0.35 };
+  const SPONGE = { width: 150, height: 135, depth: 56, pad: [72, 132, 30], tip: 0.5, yaw: 0.35, roll: -0.35 };
   const SPONGE_OPEN = 3400; // milliseconds to come up and open
   const SPONGE_SHUT = 2200; // and to go away again
   let spongeOpen = false;
@@ -516,7 +516,9 @@
     // corner; on upright phones, in the middle of the bottom edge.
     const wide = sideBySide();
     // (Tucked right into the corner to keep the middle clear.)
-    const centre = wide ? window.innerWidth - width / 2 - 10 : window.innerWidth / 2;
+    // (Turned with its right side towards you, its right end sits further out
+    // than half its width, so it is pulled in by its depth too.)
+    const centre = wide ? window.innerWidth - (width / 2) * Math.cos(YAW) - depth * 0.6 - 10 : window.innerWidth / 2;
     const l = { width, height, back, depth, gap, radius, step, centre, rest: -height * 0.34 };
     l.pageBelow = isParked() ? 0 : pageHeight() - scroller.scrollTop - window.innerHeight;
     // Hidden: sunk below the bottom of the page at the right, rolled so that
@@ -832,8 +834,8 @@
     const out = Math.max(progress, spongeProgress);
     const eased = out * out * (3 - 2 * out);
     const drop = (1 - eased) * (FEATHER + 20); // how far below the window it is
-    const sideways = window.innerWidth > window.innerHeight * 1.25 && window.innerWidth < 760;
-    if (parked || sideways || drop >= FEATHER) {
+    // Only upright phones need it: elsewhere nothing covers the page's foot.
+    if (parked || sideBySide() || drop >= FEATHER) {
       if (feathered) pageEl.style.webkitMaskImage = pageEl.style.maskImage = "";
       feathered = false;
       return;
