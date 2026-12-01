@@ -27,26 +27,6 @@
     <div class="page">
         <!-- Crayon scribbles on the wall (js/crayons.js) -->
         <canvas id="wall-scribbles" aria-hidden="true"></canvas>
-        <!-- Hung on the wall beside the page (wide screens only); drag one to
-             tip it on its nail (js/plaques.js). -->
-        <figure class="plaque" data-name="popcorn">
-            <div class="plaque-photo"><img src="assets/employee-popcorn.webp?v=__ASSET_VERSION__" alt="Popcorn, a white cat with one blue eye and one gold eye, lounging on a blue duvet" width="560" height="560"></div>
-            <figcaption class="plaque-plate">
-                <span class="plaque-award">Employee of the Month</span>
-                <span class="plaque-name">Popcorn</span>
-                <span class="plaque-title">Chief Executive Officer</span>
-                <span class="plaque-date">December 2026</span>
-            </figcaption>
-        </figure>
-        <figure class="plaque" data-name="toast">
-            <div class="plaque-photo"><img src="assets/employee-toast.webp?v=__ASSET_VERSION__" alt="Cinnamon Toast, a grey and peach dilute tortoiseshell cat, curled up on a rust-red sofa" width="560" height="560"></div>
-            <figcaption class="plaque-plate">
-                <span class="plaque-award">Employee of the Month</span>
-                <span class="plaque-name">Cinnamon Toast</span>
-                <span class="plaque-title">HR Director</span>
-                <span class="plaque-date">December 2026</span>
-            </figcaption>
-        </figure>
         <main>
             <!-- The envelope front -->
             <header class="sleeve">
@@ -115,6 +95,26 @@
 
             <!-- Time card rack: one pocket per RSVP (filled in by js/rsvp.js) -->
             <section class="attendance" aria-label="Attendance record">
+                <!-- Hung on the wall beside the rack, halfway down it (wide
+                     screens only); drag one to tip it on its nail (js/plaques.js). -->
+                <figure class="plaque" data-name="popcorn">
+                    <div class="plaque-photo"><img src="assets/employee-popcorn.webp?v=__ASSET_VERSION__" alt="Popcorn, a white cat with one blue eye and one gold eye, lounging on a blue duvet" width="560" height="560"></div>
+                    <figcaption class="plaque-plate">
+                        <span class="plaque-award">Employee of the Month</span>
+                        <span class="plaque-name">Popcorn</span>
+                        <span class="plaque-title">Chief Executive Officer</span>
+                        <span class="plaque-date">December 2026</span>
+                    </figcaption>
+                </figure>
+                <figure class="plaque" data-name="toast">
+                    <div class="plaque-photo"><img src="assets/employee-toast.webp?v=__ASSET_VERSION__" alt="Cinnamon Toast, a grey and peach dilute tortoiseshell cat, curled up on a rust-red sofa" width="560" height="560"></div>
+                    <figcaption class="plaque-plate">
+                        <span class="plaque-award">Employee of the Month</span>
+                        <span class="plaque-name">Cinnamon Toast</span>
+                        <span class="plaque-title">HR Director</span>
+                        <span class="plaque-date">December 2026</span>
+                    </figcaption>
+                </figure>
                 <!-- The time clock every card is punched in before it is filed. -->
                 <div class="clock" aria-hidden="true">
                     <div class="clock-body"></div>

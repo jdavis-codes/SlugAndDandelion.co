@@ -258,7 +258,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
    Past 24 RSVPs the photo is split at the middle and spare pockets are added
    there. Sizes are in --u, one pixel of the 292px-wide source photo. */
 
-.attendance { margin-top: 44px; }
+.attendance { position: relative; margin-top: 44px; }
 
 
 .rack {
@@ -662,7 +662,8 @@ body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
   display: none;
   position: absolute;
   z-index: 1;
-  top: 150px;
+  /* Beside the rack (which is most of this section), level with its middle. */
+  top: calc(56% - 400px);
   left: calc(50% - 485px);
   width: 230px;
   transform-origin: 50% 0; /* hangs from a nail at its top centre */
@@ -682,7 +683,7 @@ body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
   .plaque { display: block; }
 }
 
-.plaque[data-name="toast"] { top: 560px; }
+.plaque[data-name="toast"] { top: calc(56% + 10px); }
 .plaque.held { cursor: grabbing; z-index: 3; }
 .plaque img { pointer-events: none; -webkit-user-drag: none; }
 
