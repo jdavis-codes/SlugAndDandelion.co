@@ -72,7 +72,8 @@
     const pushed = row < SPARE.at ? 0 : Math.min(row - SPARE.at, spares);
     const [x, y, slope, scale] = POCKETS[row - pushed];
     const down = pushed * SPARE.pitch;
-    return { x: x - LEAN * scale * LIP + down * SPARE.drift, y: y + down, slope, scale, lean: LEAN };
+    // shift: how far the photo itself is moved for this row (by spares above it).
+    return { x: x - LEAN * scale * LIP + down * SPARE.drift, y: y + down, slope, scale, lean: LEAN, shift: [down * SPARE.drift, down] };
   }
 
   // Split the photo and fill the gap with spare pockets, only past 24 RSVPs.
@@ -197,8 +198,8 @@
     li.dataset.slot = number;
     const tab = el("span", "slot-number", String(number).padStart(2, "0"));
     tab.setAttribute("aria-hidden", "true");
-    li.append(tab);
     if (!rsvp) {
+      li.append(tab);
       li.classList.add("empty");
       return li;
     }
@@ -236,11 +237,30 @@
     card.addEventListener("focus", () => popOut(card));
     card.addEventListener("blur", () => popOut(null));
 
-    // The well is the mask that hides whatever part of the card is in the pocket.
+    // The card goes behind a copy of the pocket's front, cut from the rack
+    // photo, so whatever part of it is in the pocket is hidden. (Safari will
+    // not draw text inside a clipped element, so the card itself is never
+    // clipped; only this copy of the photo is.)
     const well = el("div", "well");
     well.append(card);
-    li.append(well);
+    li.append(well, pocketFront(frame), tab);
     return li;
+  }
+
+  // The rack photo, lined up with the photo behind it, showing only the part
+  // in front of and below this pocket's lip.
+  function pocketFront(frame) {
+    const front = el("div", "pocket-front");
+    const photo = el("div");
+    // Undo this slot's shear and position, so the photo lands where it is in the rack.
+    const lean = frame.lean * frame.scale;
+    const det = frame.scale - frame.slope * lean;
+    const [dx, dy] = frame.shift;
+    photo.style.transform =
+      `matrix(${frame.scale / det}, ${-frame.slope / det}, ${-lean / det}, ${1 / det}, 0, 0) ` +
+      `translate(calc(${dx - frame.x} * var(--u)), calc(${dy - frame.y} * var(--u)))`;
+    front.append(photo);
+    return front;
   }
 
   // enteringId: the RSVP whose card is about to be filed by the animation.
@@ -510,9 +530,6 @@
     const pose = (x, y, turn, size) => `perspective(800px) translate3d(${x}px, ${y}px, 0) ${turn} scale(${size})`;
     target.style.transition = "none";
     target.style.transform = pose(tx, ty, "rotateX(42deg) rotateY(-30deg) rotateZ(-7deg)", grow);
-    // The pocket's mask only reaches a little way up; lift it for the flight.
-    const well = target.closest(".well");
-    well.style.clipPath = "none";
     await nextFrame();
 
     // Swing round to hover just above the pocket, flat against the rack.
@@ -525,8 +542,7 @@
     ghost.style.opacity = "0";
     await wait(760);
 
-    // Slide down into the pocket; the well's mask hides what goes in.
-    well.style.clipPath = "";
+    // Slide down into the pocket, behind its front.
     target.style.transition = "transform 700ms cubic-bezier(0.16, 1, 0.3, 1)";
     target.style.transform = pose(0, 0, "rotateX(0deg) rotateY(0deg) rotateZ(0deg)", 1);
     await wait(730);

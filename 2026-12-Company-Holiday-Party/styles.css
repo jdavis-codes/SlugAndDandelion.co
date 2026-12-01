@@ -298,15 +298,29 @@ button:disabled { opacity: 0.6; cursor: wait; }
   pointer-events: none;
 }
 
-/* The mask that makes a card look like it is inside its pocket: everything
-   below the pocket's front lip is cut away, however far the card is pushed in
-   or pulled out. It reaches just far enough up for a card popped right out;
-   js/rsvp.js lifts it while a card flies in from further away. (Safari stops
-   drawing text inside a mask that reaches far beyond the page.) */
+/* A card sits in .well; .pocket-front, drawn over it, is the rack photo
+   again showing only what is in front of and below the pocket's lip, so the
+   card looks tucked in however far it is pushed in or pulled out. */
 .well {
   position: absolute;
   inset: 0;
-  clip-path: polygon(-50% -1000%, 150% -1000%, 150% 46%, 30.7% 46%, 30.9% 1.1%, -50% 1.1%);
+}
+
+.pocket-front {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(-50% 1.1%, 30.9% 1.1%, 30.7% 46%, 150% 46%, 150% 520%, -50% 520%);
+  pointer-events: none;
+}
+
+.pocket-front > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(292 * var(--u));
+  height: calc(1442 * var(--u));
+  transform-origin: 0 0;
+  background: url("assets/rack.webp?v=__ASSET_VERSION__") 0 0 / 100% 100% no-repeat;
 }
 
 .slot-number {
