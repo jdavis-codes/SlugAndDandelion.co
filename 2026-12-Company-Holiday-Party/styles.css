@@ -14,7 +14,9 @@
 body {
   margin: 0;
   overflow-x: clip;
-  background: var(--desk);
+  /* paper grain, lifted from a photographed sheet (see assets/paper-*.webp) */
+  background: var(--desk) url("assets/paper-grain.webp") 0 0 / 192px auto;
+  background-blend-mode: overlay;
   color: var(--ink);
   font: 16px/1.3 var(--type);
   /* keeps Safari from re-weighting text while things animate nearby */
@@ -42,7 +44,8 @@ main {
   position: relative;
   z-index: 1;
   padding: 26px 18px 30px;
-  background: var(--sleeve);
+  background: var(--sleeve) url("assets/paper-light.webp") 0 0 / 192px auto;
+  background-blend-mode: multiply;
   border-radius: 22px 22px 3px 3px;
   box-shadow: 0 1px 0 var(--sleeve-edge), 0 8px 14px rgba(0, 0, 0, 0.35);
   color: var(--ink-soft);
@@ -72,7 +75,8 @@ main {
 .card {
   margin: -6px 12px 0;
   padding: 34px 0 30px;
-  background: var(--card);
+  background: var(--card) url("assets/paper-light.webp") 0 0 / 192px auto;
+  background-blend-mode: multiply;
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
 }
 
@@ -321,7 +325,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
   height: calc(210 * var(--u));
   pointer-events: auto;
   padding: calc(4 * var(--u)) calc(6 * var(--u)) 0;
-  background: var(--card);
+  background: var(--card) url("assets/paper-light.webp") 0 0 / 192px auto;
+  background-blend-mode: multiply;
   border-top: calc(3 * var(--u)) solid #b9382f;
   box-shadow: 0 0 calc(3 * var(--u)) rgba(0, 0, 0, 0.5);
   transform: translateY(var(--lift, 0px)) rotate(var(--tilt, 0deg));
