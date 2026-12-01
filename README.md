@@ -172,3 +172,7 @@ The paper surfaces and the wall are photographs from Unsplash (free under the Un
 - `paper-card.webp` — white textured paper by Olga Thelavart (`unsplash.com/photos/vS3idIiYxX0`)
 - `paper-sleeve.webp` — kraft paper by Resource Boy (`unsplash.com/photos/zJBxYP-hIS8`)
 - `wall.webp` — white painted wall by Augustine Wong (`unsplash.com/photos/kTg4NXEmfs8`), recoloured to a muted sage
+
+### Crayons (2026-12)
+
+A box of crayons peeks out at the bottom of the page (`js/crayons.js`). Opening it loads three.js (vendored in `assets/vendor/`, MIT) and stands sixteen crayons along the bottom of the screen; with one in hand you can scribble on the wall (kept in that browser's local storage) and on your own card (saved to the `doodle` column, so everyone sees it). `assets/crayons.webp` and `assets/crayon-box.webp` are cut from photos supplied for the site.

@@ -100,6 +100,66 @@
     return node;
   }
 
+  // A card's crayon scribble (see js/crayons.js): strokes in card units,
+  // drawn as an SVG over the card so it travels and clips with it.
+  function parseDoodle(text) {
+    try {
+      const strokes = JSON.parse(text || "[]");
+      return Array.isArray(strokes)
+        ? strokes.filter((s) => /^#[0-9a-f]{6}$/i.test(s?.c) && Array.isArray(s.p) && s.p.every(Number.isFinite))
+        : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  const SVG = "http://www.w3.org/2000/svg";
+  function paintDoodle(card) {
+    let svg = card.querySelector(".doodle");
+    if (!svg) {
+      svg = document.createElementNS(SVG, "svg");
+      svg.setAttribute("class", "doodle");
+      svg.setAttribute("viewBox", "0 0 206 207");
+      svg.setAttribute("preserveAspectRatio", "none");
+      card.append(svg);
+    }
+    svg.replaceChildren(
+      ...card.rsvp.strokes.map((stroke) => {
+        const line = document.createElementNS(SVG, "polyline");
+        // A single dab still needs two points to show up.
+        line.setAttribute("points", (stroke.p.length < 4 ? [...stroke.p, ...stroke.p] : stroke.p).join(" "));
+        line.setAttribute("stroke", stroke.c);
+        return line;
+      })
+    );
+  }
+
+  // What js/crayons.js needs from the rack.
+  window.SDRack = {
+    // Where a point on screen falls on a card, in card units (or null if off it).
+    point(card, clientX, clientY) {
+      const li = card.closest(".slot");
+      const box = rackEl.getBoundingClientRect();
+      const u = rackEl.clientWidth / PHOTO_WIDTH;
+      const at = intoSlot(li.frame, (clientX - box.left) / u - li.frame.x, (clientY - box.top) / u - li.frame.y);
+      // The card's own box, plus however far it is currently popped out.
+      const lift = parseFloat(getComputedStyle(card).translate.split(" ")[1]) || 0;
+      const x = at.x - card.offsetLeft / u;
+      const y = at.y - (card.offsetTop + lift) / u - 3; // 3: the coloured top edge
+      return x >= 0 && x <= 206 && y >= 0 && y <= 207 ? { x, y } : null;
+    },
+    paint: paintDoodle,
+    async save(card) {
+      const { id, strokes } = card.rsvp;
+      await fetch("/api/rsvp", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, key: myCards.get(id), doodle: strokes }),
+      }).catch(() => {});
+    },
+  };
+  const crayonOut = () => document.body.classList.contains("crayon-held");
+
   // One rack pocket. With an RSVP it holds a time card; without, it stays empty.
   function slot(number, rsvp, entering, frame) {
     const li = el("li", "slot");
@@ -134,6 +194,9 @@
     memo.append(el("span", "memo-text", rsvp.boss_message || "Nothing to report."));
 
     card.append(head, memo);
+    card.rsvp = rsvp;
+    if (!Array.isArray(rsvp.strokes)) rsvp.strokes = parseDoodle(rsvp.doodle);
+    paintDoodle(card);
     card.addEventListener("focus", () => popOut(card));
     card.addEventListener("blur", () => popOut(null));
 
@@ -220,14 +283,14 @@
   }
 
   rackEl.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "mouse" && !drag) popOut(cardAt(event));
+    if (event.pointerType === "mouse" && !drag && !crayonOut()) popOut(cardAt(event));
   });
   rackEl.addEventListener("pointerleave", (event) => {
     if (event.pointerType === "mouse") popOut(null);
   });
   // Touch has no hover: tap a card to pop it, tap it again (or elsewhere) to drop it.
   rackEl.addEventListener("click", (event) => {
-    if (justDragged) return;
+    if (justDragged || crayonOut()) return;
     const card = cardAt(event);
     popOut(lastPointerType !== "mouse" && card === popped ? null : card);
   });
@@ -259,7 +322,7 @@
   let justDragged = false;
 
   function startDrag(event, card, rsvp) {
-    if (drag || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (drag || crayonOut() || (event.pointerType === "mouse" && event.button !== 0)) return;
     drag = { card, rsvp, x: event.clientX, y: event.clientY, moved: false, float: null, over: null };
     window.addEventListener("pointermove", onDragMove);
     window.addEventListener("pointerup", onDragEnd);

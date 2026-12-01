@@ -24,6 +24,8 @@ body {
 }
 
 main {
+  position: relative;
+  z-index: 1; /* above the wall scribbles */
   max-width: 460px;
   margin: 0 auto;
   padding: 28px 16px 72px;
@@ -335,7 +337,22 @@ button:disabled { opacity: 0.6; cursor: wait; }
   cursor: pointer;
 }
 
-.timecard.out { --lift: calc(-136 * var(--u)); }
+.timecard.out, body.crayon-held .timecard.mine { --lift: calc(-136 * var(--u)); }
+
+.doodle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
 
 /* Cards you filed can be dragged to another pocket. */
 .timecard.mine { border-top-color: #1f5fd6; cursor: grab; touch-action: none; }
@@ -429,3 +446,103 @@ button:disabled { opacity: 0.6; cursor: wait; }
 footer { margin-top: 56px; text-align: center; }
 footer a { color: var(--ink); font-size: 0.95rem; text-underline-offset: 4px; }
 footer a:hover { color: var(--ink-soft); }
+
+/* ── The box of crayons ─────────────────────────────────────────────────── */
+/* A box peeks out at the bottom of the page. Opening it stands the crayons
+   along the bottom of the screen (drawn in 3D by js/crayons.js); with one in
+   hand you can scribble on the wall and on your own card. */
+
+#wall-scribbles {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+.crayon-nook {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 150px;
+  height: 44px;
+  overflow: hidden;
+}
+
+#crayon-box, #crayon-close {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: url("assets/crayon-box.webp?v=__ASSET_VERSION__") center / 100% 100% no-repeat;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+#crayon-box:hover, #crayon-close:hover { background-color: transparent; }
+
+#crayon-box {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  width: 124px;
+  height: 70px;
+  rotate: -5deg;
+  transition: translate 300ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+#crayon-box:hover { translate: 0 -7px; }
+body.crayon-open #crayon-box { translate: 0 60px; }
+
+#crayon-ui {
+  position: fixed;
+  z-index: 41;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 96px;
+  touch-action: none;
+}
+
+#crayon-ui[hidden] { display: none; }
+
+#crayon-close {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  width: 58px;
+  height: 33px;
+  rotate: -4deg;
+}
+
+#crayon-wash {
+  position: absolute;
+  left: 4px;
+  bottom: 46px;
+  width: 64px;
+  padding: 3px 0 1px;
+  border: 0;
+  background: rgba(27, 29, 42, 0.8);
+  color: var(--card);
+  font-size: 0.62rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+#crayon-wash:hover { background: var(--ink); color: #fff; }
+
+#crayon-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* With a crayon in hand, drags draw instead of scrolling or selecting. */
+body.crayon-held { touch-action: none; user-select: none; -webkit-user-select: none; }
+body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
+@media (hover: hover) {
+  body.crayon-held, body.crayon-held .timecard.mine { cursor: none; }
+}

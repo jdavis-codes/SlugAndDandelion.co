@@ -16,6 +16,8 @@
     <link rel="stylesheet" href="styles.css?v=__ASSET_VERSION__">
 </head>
 <body>
+    <!-- Crayon scribbles on the wall (js/crayons.js) -->
+    <canvas id="wall-scribbles" aria-hidden="true"></canvas>
     <main>
         <!-- The envelope front -->
         <header class="sleeve">
@@ -91,7 +93,17 @@
         <footer>
             <a href="archive/archive.html">Company Archives &rarr;</a>
         </footer>
+
+        <!-- Someone left these in the supply closet. -->
+        <div class="crayon-nook">
+            <button type="button" id="crayon-box" aria-label="A box of crayons"></button>
+        </div>
     </main>
+    <div id="crayon-ui" hidden>
+        <button type="button" id="crayon-wash">wash it off</button>
+        <button type="button" id="crayon-close" aria-label="Put the crayons away"></button>
+    </div>
     <script src="js/rsvp.js?v=__ASSET_VERSION__"></script>
+    <script src="js/crayons.js?v=__ASSET_VERSION__"></script>
 </body>
 </html>
