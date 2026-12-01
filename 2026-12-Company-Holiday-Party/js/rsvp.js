@@ -643,7 +643,7 @@
     form.hidden = true;
     form.style.visibility = "";
     filedEl.hidden = false;
-    window.scrollTo({ top: attendanceEl.getBoundingClientRect().top + window.scrollY - 20, behavior: "instant" });
+    document.body.scrollTo({ top: attendanceEl.getBoundingClientRect().top + document.body.scrollTop - 20, behavior: "instant" });
     if (!animate) return;
     const after = attendanceEl.getBoundingClientRect().top;
     attendanceEl.style.transform = `translateY(${before - after}px)`;
@@ -730,7 +730,7 @@
     const rackBefore = attendanceEl.getBoundingClientRect().top;
     filedEl.hidden = true;
     form.hidden = false;
-    window.scrollTo({ top: form.getBoundingClientRect().top + window.scrollY - 12, behavior: "instant" });
+    document.body.scrollTo({ top: form.getBoundingClientRect().top + document.body.scrollTop - 12, behavior: "instant" });
     if (animate) {
       const rackAfter = attendanceEl.getBoundingClientRect().top;
       form.style.transform = `translateY(${-form.getBoundingClientRect().bottom - 20}px)`;

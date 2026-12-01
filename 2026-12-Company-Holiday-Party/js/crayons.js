@@ -24,6 +24,10 @@
   const eraserUi = document.getElementById("eraser-ui");
   const ui = document.getElementById("crayon-ui");
   const wall = document.getElementById("wall-scribbles");
+  // The page scrolls inside body, and .page holds everything that scrolls.
+  const scroller = document.body;
+  const pageEl = document.querySelector(".page");
+  const pageHeight = () => pageEl.offsetHeight;
   const ctx = wall.getContext("2d");
 
   let open = false;
@@ -81,7 +85,7 @@
   let scale = 1;
   function sizeWall() {
     const width = document.documentElement.clientWidth;
-    const height = document.body.offsetHeight;
+    const height = pageHeight();
     // Keep within the canvas size phones allow (about 16 million pixels).
     scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(15e6 / Math.max(1, width * height)));
     wall.style.height = `${height}px`;
@@ -139,14 +143,14 @@
     });
   }
   window.addEventListener("resize", sizeWall);
-  new ResizeObserver(sizeWall).observe(document.body);
+  new ResizeObserver(sizeWall).observe(pageEl);
   sizeWall();
   loadWall();
 
   // ── Drawing ───────────────────────────────────────────────────────────────
 
   function wallPoint(event) {
-    return [Math.round(event.clientX - document.documentElement.clientWidth / 2), Math.round(event.clientY + window.scrollY)];
+    return [Math.round(event.clientX - document.documentElement.clientWidth / 2), Math.round(event.clientY + scroller.scrollTop)];
   }
 
   document.addEventListener("pointerdown", (event) => {
@@ -390,7 +394,7 @@
     // pocket's top edge down to the pocket's mouth, about 20 below it.
     const middle = pocket.getBoundingClientRect().top - 64 * u;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollBy({ top: middle - boxTop / 2, behavior: still ? "auto" : "smooth" });
+    scroller.scrollBy({ top: middle - boxTop / 2, behavior: still ? "auto" : "smooth" });
   }
 
   // How tall the crayon box stands at the bottom of the screen once open
@@ -465,7 +469,7 @@
   // page, which the browser scrolls itself; only once one is opened does the
   // canvas fix to the screen and follow along in script.
   const isParked = () => !open && !spongeOpen && progress === 0 && spongeProgress === 0;
-  new ResizeObserver(wake).observe(document.body);
+  new ResizeObserver(wake).observe(pageEl);
   window.addEventListener("resize", wake);
   // The page doesn't wait for the crayons: they load once it has settled.
   window.addEventListener("load", () => {
@@ -490,7 +494,7 @@
     const depth = gap * 3;
     const step = gap * 0.6; // the back tier stands this much higher
     const l = { width, height, back, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.34 };
-    l.pageBelow = isParked() ? 0 : document.body.offsetHeight - window.scrollY - window.innerHeight;
+    l.pageBelow = isParked() ? 0 : pageHeight() - scroller.scrollTop - window.innerHeight;
     // Hidden: sunk below the bottom of the page at the right, rolled so that
     // its top right corner is the only thing poking up.
     const cornerUp = (width / 2) * Math.sin(HIDDEN_ROLL) + back * Math.cos(HIDDEN_ROLL);
@@ -750,12 +754,6 @@
   // Size and place the 3D canvas: fixed to the window while a box is out,
   // parked at the foot of the page while both are put away. Scene y = 0 is
   // the window's bottom edge.
-  //
-  // iOS Safari shows the page on down behind its toolbar but clips fixed
-  // elements at the window's edge, so an open box gets cut off there while
-  // the page carries on below it. So while a box is out, the page (its
-  // content and the wall drawings) is cut off at the window's edge too.
-  const clipped = [document.querySelector("main"), wall];
   let fitted = null;
   function fitCanvas(parked) {
     const { renderer, camera } = three;
@@ -774,11 +772,7 @@
       camera.updateProjectionMatrix();
     }
     // (The page's own height: the parked canvas must not count itself.)
-    canvas.style.top = parked ? `${document.body.offsetHeight - window.innerHeight}px` : "0";
-    for (const element of clipped) {
-      const hidden = parked ? 0 : element.getBoundingClientRect().bottom - window.innerHeight;
-      element.style.clipPath = hidden > 0 ? `inset(-400px -100vw ${hidden}px -100vw)` : "";
-    }
+    canvas.style.top = parked ? `${pageHeight() - window.innerHeight}px` : "0";
   }
 
   function frame(now) {

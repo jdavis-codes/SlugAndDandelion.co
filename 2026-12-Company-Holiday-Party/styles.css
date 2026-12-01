@@ -11,19 +11,37 @@
 
 * { box-sizing: border-box; }
 
-html { overflow-x: clip; } /* nothing may widen the page on phones */
-
-body {
-  position: relative; /* so the crayon box's click area can sit at the page's bottom corner */
-  margin: 0;
-  overflow-x: clip;
+/* The page scrolls inside body rather than the window. iOS 26 Safari shows a
+   window-scrolled page on down behind its toolbar but cuts fixed things (the
+   boxes) off above it; scrolled inside its own container, the page stops at
+   the toolbar like everything else. */
+html {
+  height: 100%;
+  overflow: hidden;
   /* The wall and every paper surface are photographs (assets/wall.webp,
      assets/paper-*.webp); the flat colours underneath are only fallbacks. */
   background: var(--desk) url("assets/wall.webp?v=__ASSET_VERSION__") 0 0 / 500px auto;
+}
+
+body {
+  position: relative; /* things parked at the foot of the page are placed in it */
+  height: 100%;
+  margin: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
   color: var(--ink);
   font: 16px/1.3 var(--type);
   /* keeps Safari from re-weighting text while things animate nearby */
   -webkit-font-smoothing: antialiased;
+}
+
+/* Everything that scrolls: the wall (its texture and drawings), the content,
+   and the boxes' hiding places at its foot. */
+.page {
+  position: relative;
+  min-height: 100%;
+  background: var(--desk) url("assets/wall.webp?v=__ASSET_VERSION__") 0 0 / 500px auto;
 }
 
 main {

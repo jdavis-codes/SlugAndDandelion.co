@@ -22,92 +22,96 @@
     <link rel="stylesheet" href="styles.css?v=__ASSET_VERSION__">
 </head>
 <body>
-    <!-- Crayon scribbles on the wall (js/crayons.js) -->
-    <canvas id="wall-scribbles" aria-hidden="true"></canvas>
-    <main>
-        <!-- The envelope front -->
-        <header class="sleeve">
-            <div class="logo" role="img" aria-label="S&amp;D"></div>
-            <h1>Company Holiday Party</h1>
-            <p>Date: Saturday 12th December</p>
-            <p>Time: 8pm - ???</p>
-            <p>Address: <a href="https://maps.app.goo.gl/CU85SGmU69qftdGF7" target="_blank" rel="noopener noreferrer" title="View on Google Maps">100 Tremont St, Salem MA 01970</a></p>
-        </header>
+    <!-- The page scrolls inside its own container (body), so iOS Safari
+         draws nothing of it behind its toolbar. -->
+    <div class="page">
+        <!-- Crayon scribbles on the wall (js/crayons.js) -->
+        <canvas id="wall-scribbles" aria-hidden="true"></canvas>
+        <main>
+            <!-- The envelope front -->
+            <header class="sleeve">
+                <div class="logo" role="img" aria-label="S&amp;D"></div>
+                <h1>Company Holiday Party</h1>
+                <p>Date: Saturday 12th December</p>
+                <p>Time: 8pm - ???</p>
+                <p>Address: <a href="https://maps.app.goo.gl/CU85SGmU69qftdGF7" target="_blank" rel="noopener noreferrer" title="View on Google Maps">100 Tremont St, Salem MA 01970</a></p>
+            </header>
 
-        <!-- The card that slides out of it -->
-        <form class="card" id="rsvp-form" novalidate>
-            <div class="logo" aria-hidden="true"></div>
+            <!-- The card that slides out of it -->
+            <form class="card" id="rsvp-form" novalidate>
+                <div class="logo" aria-hidden="true"></div>
 
-            <div class="fields">
-                <label class="f-date">Date<input type="text" name="date" readonly tabindex="-1"></label>
-                <label class="f-name">Name<input type="text" name="name" maxlength="80" autocomplete="name" required></label>
-                <label class="f-position">Position<input type="text" name="position" maxlength="40" autocomplete="off"></label>
-                <label class="f-dept">Dept.<input type="text" name="dept" maxlength="40" autocomplete="off"></label>
-                <label class="f-color">Fav Color<input type="text" name="fav_color" maxlength="30" autocomplete="off"></label>
-                <label class="f-birthday">Birthday<input type="text" name="birthday" maxlength="30" autocomplete="off"></label>
-                <label class="f-wide">Email<input type="email" name="email" maxlength="120" autocomplete="email" inputmode="email"></label>
-                <label class="f-wide">Phone<input type="tel" name="phone" maxlength="30" autocomplete="tel"></label>
-            </div>
-
-            <div class="memo">
-                <p>Here at Slug &amp; Dandelion Enterprises we are happy to announce the annual holiday party! There will be snacks and punch provided but more is always welcomed. Bring a +1 if you desire and RSVP on the company website.</p>
-                <p class="attire">***Attire must stay within the company dress code of business casual or cunty business casual. Holiday themed items are permitted***</p>
-            </div>
-
-            <label class="plus-one">
-                <input type="checkbox" name="plus_one">
-                <span class="box" aria-hidden="true"></span>
-                I am bringing a +1
-            </label>
-
-            <div class="memos">
-                <label>
-                    Message to the Host <span class="hint">(private)</span>
-                    <textarea name="message" maxlength="280" rows="2"></textarea>
-                </label>
-                <label>
-                    Message to the Boss <span class="hint">(posted on your card)</span>
-                    <textarea name="boss_message" maxlength="200" rows="2"></textarea>
-                </label>
-            </div>
-
-            <p class="certify">I hereby certify that the above records are true and correct.</p>
-
-            <div class="sign">
-                <div class="signature" id="signature" aria-hidden="true"></div>
-                <div class="sign-caption">Employee's Signature</div>
-                <button type="submit">Sign &amp; RSVP</button>
-                <p id="rsvp-status" role="status" aria-live="polite"></p>
-            </div>
-
-        </form>
-
-        <!-- Time card rack: one pocket per RSVP (filled in by js/rsvp.js) -->
-        <section class="attendance" aria-labelledby="attendance-title">
-            <h2 id="attendance-title">Attendance Record <span id="headcount"></span></h2>
-            <p id="filed" role="status" hidden>Your attendance has been recorded. <button type="button" class="text-button" id="file-another">File another card</button></p>
-            <div class="rack">
-                <div class="rack-inner">
-                    <div class="rack-photo" id="rack-upper"></div>
-                    <div class="rack-photo" id="rack-lower" hidden></div>
-                    <div class="rack-extras" id="rack-extras"></div>
-                    <ol id="guest-list"></ol>
+                <div class="fields">
+                    <label class="f-date">Date<input type="text" name="date" readonly tabindex="-1"></label>
+                    <label class="f-name">Name<input type="text" name="name" maxlength="80" autocomplete="name" required></label>
+                    <label class="f-position">Position<input type="text" name="position" maxlength="40" autocomplete="off"></label>
+                    <label class="f-dept">Dept.<input type="text" name="dept" maxlength="40" autocomplete="off"></label>
+                    <label class="f-color">Fav Color<input type="text" name="fav_color" maxlength="30" autocomplete="off"></label>
+                    <label class="f-birthday">Birthday<input type="text" name="birthday" maxlength="30" autocomplete="off"></label>
+                    <label class="f-wide">Email<input type="email" name="email" maxlength="120" autocomplete="email" inputmode="email"></label>
+                    <label class="f-wide">Phone<input type="tel" name="phone" maxlength="30" autocomplete="tel"></label>
                 </div>
-            </div>
-        </section>
 
-        <footer>
-            <a href="archive/archive.html">Company Archives &rarr;</a>
-        </footer>
+                <div class="memo">
+                    <p>Here at Slug &amp; Dandelion Enterprises we are happy to announce the annual holiday party! There will be snacks and punch provided but more is always welcomed. Bring a +1 if you desire and RSVP on the company website.</p>
+                    <p class="attire">***Attire must stay within the company dress code of business casual or cunty business casual. Holiday themed items are permitted***</p>
+                </div>
 
-    </main>
-    <!-- Someone left a box of crayons in the supply closet. Only a corner shows. -->
-    <div class="crayon-nook">
-        <button type="button" id="crayon-box" aria-label="A box of crayons"></button>
-    </div>
-    <!-- …and a box of magic erasers in the other corner. -->
-    <div class="eraser-nook">
-        <button type="button" id="eraser-box" aria-label="A box of magic erasers"></button>
+                <label class="plus-one">
+                    <input type="checkbox" name="plus_one">
+                    <span class="box" aria-hidden="true"></span>
+                    I am bringing a +1
+                </label>
+
+                <div class="memos">
+                    <label>
+                        Message to the Host <span class="hint">(private)</span>
+                        <textarea name="message" maxlength="280" rows="2"></textarea>
+                    </label>
+                    <label>
+                        Message to the Boss <span class="hint">(posted on your card)</span>
+                        <textarea name="boss_message" maxlength="200" rows="2"></textarea>
+                    </label>
+                </div>
+
+                <p class="certify">I hereby certify that the above records are true and correct.</p>
+
+                <div class="sign">
+                    <div class="signature" id="signature" aria-hidden="true"></div>
+                    <div class="sign-caption">Employee's Signature</div>
+                    <button type="submit">Sign &amp; RSVP</button>
+                    <p id="rsvp-status" role="status" aria-live="polite"></p>
+                </div>
+
+            </form>
+
+            <!-- Time card rack: one pocket per RSVP (filled in by js/rsvp.js) -->
+            <section class="attendance" aria-labelledby="attendance-title">
+                <h2 id="attendance-title">Attendance Record <span id="headcount"></span></h2>
+                <p id="filed" role="status" hidden>Your attendance has been recorded. <button type="button" class="text-button" id="file-another">File another card</button></p>
+                <div class="rack">
+                    <div class="rack-inner">
+                        <div class="rack-photo" id="rack-upper"></div>
+                        <div class="rack-photo" id="rack-lower" hidden></div>
+                        <div class="rack-extras" id="rack-extras"></div>
+                        <ol id="guest-list"></ol>
+                    </div>
+                </div>
+            </section>
+
+            <footer>
+                <a href="archive/archive.html">Company Archives &rarr;</a>
+            </footer>
+
+        </main>
+        <!-- Someone left a box of crayons in the supply closet. Only a corner shows. -->
+        <div class="crayon-nook">
+            <button type="button" id="crayon-box" aria-label="A box of crayons"></button>
+        </div>
+        <!-- …and a box of magic erasers in the other corner. -->
+        <div class="eraser-nook">
+            <button type="button" id="eraser-box" aria-label="A box of magic erasers"></button>
+        </div>
     </div>
     <div id="eraser-ui" hidden></div>
     <div id="crayon-ui" hidden>
