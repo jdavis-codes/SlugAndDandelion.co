@@ -175,7 +175,7 @@
         stroke = { card, c: COLORS[held], p: [Math.round(at.x), Math.round(at.y)] };
         strokes.push(stroke);
         window.SDRack.paint(card);
-      } else if (!target.closest(".sleeve, .card, .timecard, a, button, input, textarea, label")) {
+      } else if (!target.closest(".sleeve, .card, .timecard, .plaque, a, button, input, textarea, label")) {
         const p = wallPoint(event);
         stroke = { c: COLORS[held], p, t: p[1], b: p[1] };
         wallStrokes.push(stroke);
@@ -455,9 +455,13 @@
   eraserBox.addEventListener("click", () => three && setSpongeOpen(!spongeOpen));
   // Click the pad (or anywhere around the top of the box) to take it or put
   // it back; only a click low on the front of the box puts the box away.
+  // With the pad in hand, any tap on the box puts it back. Otherwise, tap the
+  // pad (or anywhere round the top of the box) to take it, and the front of
+  // the box to put the box away.
   eraserUi.addEventListener("click", (event) => {
     const fromBottom = eraserUi.getBoundingClientRect().bottom - event.clientY;
-    if (fromBottom > 44) pick(held === ERASER ? -1 : ERASER);
+    if (held === ERASER) pick(-1);
+    else if (fromBottom > 44) pick(ERASER);
     else setSpongeOpen(false);
   });
   document.addEventListener("keydown", (event) => {
@@ -494,7 +498,11 @@
     const back = width / 1.74; // how tall the box is with its lid shut
     const depth = gap * 3;
     const step = gap * 0.6; // the back tier stands this much higher
-    const l = { width, height, back, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.34 };
+    // On wide screens the crayons come out at the right, clear of the page;
+    // on phones, in the middle of the bottom edge.
+    const wide = window.innerWidth >= 760;
+    const centre = wide ? window.innerWidth - width / 2 - 40 : window.innerWidth / 2;
+    const l = { width, height, back, depth, gap, radius, step, centre, rest: -height * 0.34 };
     l.pageBelow = isParked() ? 0 : pageHeight() - scroller.scrollTop - window.innerHeight;
     // Hidden: sunk below the bottom of the page at the right, rolled so that
     // its top right corner is the only thing poking up.
@@ -698,6 +706,13 @@
     const eraser = posed(
       new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }))
     );
+    // A yellow outline marks whatever is in hand (the same yellow as a
+    // pocket's number when a card is dragged over it): the shape again, a
+    // little bigger and turned inside out, so only its rim shows round it.
+    const halo = new THREE.MeshBasicMaterial({ color: 0xffd84d, side: THREE.BackSide });
+    const padHalo = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), halo.clone()); // (its own: clipped with the eraser)
+    padHalo.visible = false;
+    eraser.add(padHalo);
     scene.add(eraserCarton, eraser);
     boxParts.eraserCarton = eraserCarton;
     boxParts.eraserFlaps = flaps;
@@ -733,8 +748,17 @@
 
       const group = posed(new THREE.Group());
       group.add(spin);
+      const ring = new THREE.Group(); // its outline, shown while it is in hand
+      const rim = 0.45; // in crayon radii
+      for (const [top, bottom, length, y] of [[0.2 + rim, 0.84 + rim, 1.75 + rim, rim], [0.94 + rim, 0.94 + rim, 18.0 + rim, -1.75]]) {
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, length, 20), halo);
+        mesh.position.y = y - length / 2;
+        ring.add(mesh);
+      }
+      ring.visible = false;
+      group.add(ring);
       scene.add(group);
-      return { group, spin, x: 0, y: 0, z: 0, vx: 0, vy: 0, tilt: 0, lean: TIP, yaw: YAW };
+      return { group, spin, ring, x: 0, y: 0, z: 0, vx: 0, vy: 0, tilt: 0, lean: TIP, yaw: YAW };
     });
 
     window.addEventListener("resize", () => (fitted = null));
@@ -749,6 +773,7 @@
     clipAll(eraserCarton, clips.sponge);
     clipAll(eraser, clips.sponge);
 
+    boxParts.padHalo = padHalo;
     return { THREE, renderer, scene, camera, crayons, box: boxParts, clips };
   }
 
@@ -856,8 +881,9 @@
       x: 58 + (S.width / 2) * Math.cos(hiddenRoll) + S.height * Math.sin(hiddenRoll),
       y: 48 + (S.width / 2) * Math.sin(hiddenRoll) - S.height * Math.cos(hiddenRoll) - l.pageBelow,
     };
-    // Out: at the bottom left of the screen, above the crayon box if that is out too.
-    const floor = open ? ui.offsetHeight || 0 : 0;
+    // Out: at the bottom left of the screen, above the crayon box if that is
+    // out too (on phones; on wide screens the crayons are off to the right).
+    const floor = open && window.innerWidth < 760 ? ui.offsetHeight || 0 : 0;
     sponge.lift += (floor - sponge.lift) * (1 - Math.exp(-6 * dt));
     const rest = { x: 14 + S.width / 2 + S.depth / 2, y: sponge.lift - S.height * 0.3 }; // room for the left flap
     sponge.x = hidden.x + (rest.x - hidden.x) * rise;
@@ -939,10 +965,14 @@
     b.eraser.position.set(pad.x + toMiddle.x, pad.y + toMiddle.y, pad.z + toMiddle.z);
     b.eraser.rotation.set(pad.tip, pad.yaw, pad.roll);
     b.eraser.scale.set(...S.pad);
+    // Its outline, while it is in hand: 4px all round.
+    b.padHalo.visible = held === ERASER;
+    b.padHalo.scale.set(1 + 8 / S.pad[0], 1 + 8 / S.pad[1], 1 + 8 / S.pad[2]);
 
     three.crayons.forEach((crayon, i) => {
       // Where this crayon wants its tip, and how it wants to lean.
-      const raise = i === held ? 30 : i === hover ? 18 : 0;
+      const raise = i === held ? 40 : i === hover ? 18 : 0;
+      crayon.ring.visible = i === held;
       let target = slotOf(i, l, raise);
       let tilt = 0;
       let lean = view.tip;
