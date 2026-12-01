@@ -455,9 +455,10 @@
   eraserBox.addEventListener("click", () => three && setSpongeOpen(!spongeOpen));
   // Click the pad (or anywhere around the top of the box) to take it or put
   // it back; only a click low on the front of the box puts the box away.
+  // Click the pad (sticking out of the box's mouth) to take it or put it
+  // back; click the box itself to put everything away.
   eraserUi.addEventListener("click", (event) => {
-    const fromBottom = eraserUi.getBoundingClientRect().bottom - event.clientY;
-    if (fromBottom > 44) pick(held === ERASER ? -1 : ERASER);
+    if (event.clientX > Number(eraserUi.dataset.mouth || 0) - 12) pick(held === ERASER ? -1 : ERASER);
     else setSpongeOpen(false);
   });
   document.addEventListener("keydown", (event) => {
@@ -494,7 +495,11 @@
     const back = width / 1.74; // how tall the box is with its lid shut
     const depth = gap * 3;
     const step = gap * 0.6; // the back tier stands this much higher
-    const l = { width, height, back, depth, gap, radius, step, centre: window.innerWidth / 2, rest: -height * 0.34 };
+    // On wide screens the crayons come out at the right, clear of the page;
+    // on phones, in the middle of the bottom edge.
+    const wide = window.innerWidth >= 760;
+    const centre = wide ? window.innerWidth - width / 2 - 40 : window.innerWidth / 2;
+    const l = { width, height, back, depth, gap, radius, step, centre, rest: -height * 0.34 };
     l.pageBelow = isParked() ? 0 : pageHeight() - scroller.scrollTop - window.innerHeight;
     // Hidden: sunk below the bottom of the page at the right, rolled so that
     // its top right corner is the only thing poking up.
@@ -856,13 +861,16 @@
       x: 58 + (S.width / 2) * Math.cos(hiddenRoll) + S.height * Math.sin(hiddenRoll),
       y: 48 + (S.width / 2) * Math.sin(hiddenRoll) - S.height * Math.cos(hiddenRoll) - l.pageBelow,
     };
-    // Out: at the bottom left of the screen, above the crayon box if that is out too.
-    const floor = open ? ui.offsetHeight || 0 : 0;
+    // Out: lying on its side against the left edge of the screen, mostly off
+    // it, its open end facing in so the pad slides out sideways. On phones it
+    // sits just above the crayon box when that is out too.
+    const RESTING_ROLL = -Math.PI / 2;
+    const floor = window.innerWidth >= 760 ? window.innerHeight * 0.3 : open ? (ui.offsetHeight || 0) + 40 : 60;
     sponge.lift += (floor - sponge.lift) * (1 - Math.exp(-6 * dt));
-    const rest = { x: 14 + S.width / 2 + S.depth / 2, y: sponge.lift - S.height * 0.3 }; // room for the left flap
+    const rest = { x: -S.height * 0.55, y: sponge.lift + S.width / 2 };
     sponge.x = hidden.x + (rest.x - hidden.x) * rise;
     sponge.y = hidden.y + (rest.y - hidden.y) * rise;
-    const roll = hiddenRoll * (1 - rise);
+    const roll = hiddenRoll + (RESTING_ROLL - hiddenRoll) * rise;
     const tip = S.tip * rise;
     const yaw = S.yaw * rise;
     b.eraserCarton.position.set(sponge.x, sponge.y, 1100);
@@ -883,8 +891,13 @@
       hinge.position.y = S.height + hinge.userData.stack * (1 - opened);
     }
     if (spongeOpen && spongeProgress === 1) {
+      // Click area: over the box and the pad sticking out of it.
       eraserUi.hidden = false;
-      eraserUi.style.bottom = `${Math.max(0, Math.round(sponge.lift))}px`;
+      const mouth = rest.x + S.height * Math.cos(tip); // where the box opens, on screen
+      eraserUi.style.bottom = `${Math.max(0, Math.round(rest.y - S.width / 2 - 10))}px`;
+      eraserUi.style.height = `${Math.round(S.width + 20)}px`;
+      eraserUi.style.width = `${Math.round(mouth + S.pad[1] + 20)}px`;
+      eraserUi.dataset.mouth = Math.round(mouth);
     }
 
     // The pad: standing in the box with its top showing, or flat under the
