@@ -338,8 +338,11 @@
   }
 
   // The box of magic erasers hides in the other corner and works the same
-  // way: click the corner, it comes up, and a pad slides out of the top.
-  const SPONGE = { width: 150, height: 135, depth: 44, pad: [72, 132, 30], tip: 0.5, yaw: -0.35, roll: -0.35 };
+  // way: click the corner and it comes up, its four top flaps open one after
+  // another (the back one, the two sides, then the front), and a pad slides up.
+  const SPONGE = { width: 150, height: 135, depth: 56, pad: [72, 132, 30], tip: 0.5, yaw: -0.35, roll: -0.35 };
+  const SPONGE_OPEN = 3400; // milliseconds to come up and open
+  const SPONGE_SHUT = 2200; // and to go away again
   let spongeOpen = false;
   let spongeProgress = 0;
   const sponge = { x: 0, y: 0, lift: 0, pad: null }; // where the box is; pad: its pose when in hand
@@ -538,16 +541,56 @@
     };
     scene.add(boxGroup);
 
-    // The magic erasers: a printed box and one plain white sponge pad.
+    // The magic erasers: a printed carton with four top flaps, and one plain
+    // white sponge pad. The carton's origin is the middle of its base.
+    const S = SPONGE;
     const blue = card(null, 0x1b5fb4, THREE.FrontSide);
-    const eraserCarton = posed(
-      new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), [blue, blue, blue, blue, card(eraserFront, 0xffffff, THREE.FrontSide), blue])
+    const board = card(null, 0xd8d1c2, THREE.FrontSide);
+    const none = new THREE.MeshBasicMaterial({ visible: false });
+    const eraserCarton = posed(new THREE.Group());
+    const walls = new THREE.Mesh(
+      new THREE.BoxGeometry(S.width, S.height, S.depth),
+      [blue, blue, none, blue, card(eraserFront, 0xffffff, THREE.FrontSide), blue] // no top: it is open
     );
+    walls.position.y = S.height / 2;
+    // The plain board inside, seen through the opening.
+    const lining = new THREE.Mesh(
+      new THREE.BoxGeometry(S.width - 2, S.height - 2, S.depth - 2),
+      [board, board, none, board, board, board].map((m) => (m === none ? m : card(null, 0xd8d1c2, THREE.BackSide)))
+    );
+    lining.position.y = S.height / 2;
+    eraserCarton.add(walls, lining);
+    // A flap is hinged along one top edge and, shut, lies over the opening.
+    // Each reaches halfway across the box's depth, like a normal carton.
+    const reach = S.depth / 2;
+    const flap = (hingeX, hingeZ, along, stack) => {
+      const hinge = new THREE.Group();
+      hinge.position.set(hingeX, S.height + stack, hingeZ);
+      const sideways = along === "x";
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(sideways ? reach : S.width, 1, sideways ? S.depth : reach),
+        [board, board, blue, board, board, board] // printed on top, plain underneath
+      );
+      // Shut, the flap points in towards the middle of the opening.
+      if (sideways) mesh.position.x = (hingeX < 0 ? 1 : -1) * (reach / 2);
+      else mesh.position.z = (hingeZ < 0 ? 1 : -1) * (reach / 2);
+      hinge.add(mesh);
+      eraserCarton.add(hinge);
+      return hinge;
+    };
+    // Stacked as a closed carton is: the back flap on top, then the sides, then the front.
+    const flaps = {
+      back: flap(0, -S.depth / 2, "z", 2.4),
+      left: flap(-S.width / 2, 0, "x", 1.4),
+      right: flap(S.width / 2, 0, "x", 1.4),
+      front: flap(0, S.depth / 2, "z", 0.4),
+    };
     const eraser = posed(
       new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }))
     );
     scene.add(eraserCarton, eraser);
     boxParts.eraserCarton = eraserCarton;
+    boxParts.eraserFlaps = flaps;
     boxParts.eraser = eraser;
 
     const paper = new THREE.MeshStandardMaterial({ map: labels, roughness: 0.85 });
@@ -658,13 +701,13 @@
     ui.style.height = `${Math.round(slotOf(PER_ROW, l, 0).y + (d + lip) * 0.75 + 20)}px`;
 
     // The box of erasers: up from the other corner, then the pad slides out.
-    spongeProgress = Math.min(1, Math.max(0, spongeProgress + ((spongeOpen ? 1 : -1) * dt * 1000) / 1600));
+    spongeProgress = Math.min(1, Math.max(0, spongeProgress + (spongeOpen ? dt * 1000 / SPONGE_OPEN : -dt * 1000 / SPONGE_SHUT)));
     const ease = (from, to) => {
       const k = Math.min(1, Math.max(0, (spongeProgress - from) / (to - from)));
       return k * k * (3 - 2 * k);
     };
     const S = SPONGE;
-    const rise = ease(0, 0.6);
+    const rise = ease(0, 0.4);
     const hiddenRoll = S.roll;
     // Hidden: only its top left corner pokes up at the bottom left of the page.
     const hidden = {
@@ -674,16 +717,23 @@
     // Out: at the bottom left of the screen, above the crayon box if that is out too.
     const floor = open ? ui.offsetHeight || 0 : 0;
     sponge.lift += (floor - sponge.lift) * (1 - Math.exp(-6 * dt));
-    const rest = { x: 14 + S.width / 2, y: sponge.lift - S.height * 0.3 };
+    const rest = { x: 14 + S.width / 2 + S.depth / 2, y: sponge.lift - S.height * 0.3 }; // room for the left flap
     sponge.x = hidden.x + (rest.x - hidden.x) * rise;
     sponge.y = hidden.y + (rest.y - hidden.y) * rise;
     const roll = hiddenRoll * (1 - rise);
     const tip = S.tip * rise;
     const yaw = S.yaw * rise;
-    b.eraserCarton.position.set(sponge.x, sponge.y + S.height / 2 * Math.cos(tip), 1100);
-    b.eraserCarton.position.x -= (S.height / 2) * Math.cos(tip) * Math.sin(roll);
+    b.eraserCarton.position.set(sponge.x, sponge.y, 1100);
     b.eraserCarton.rotation.set(tip, yaw, roll);
-    b.eraserCarton.scale.set(S.width, S.height, S.depth);
+    // The flaps open one after another, each swinging up and over until it
+    // lies out flat (just past, as card does), like a box opened out into its net.
+    const flat = Math.PI + 0.18;
+    const f = b.eraserFlaps;
+    f.back.rotation.x = -flat * ease(0.38, 0.56);
+    const sides = ease(0.5, 0.7);
+    f.left.rotation.z = flat * sides;
+    f.right.rotation.z = -flat * sides;
+    f.front.rotation.x = flat * ease(0.64, 0.82);
     if (spongeOpen && spongeProgress === 1) {
       eraserUi.hidden = false;
       eraserUi.style.bottom = `${Math.max(0, Math.round(sponge.lift))}px`;
@@ -691,11 +741,11 @@
 
     // The pad: standing in the box with its top showing, or flat under the
     // pointer when it is in hand, twisting back and forth as it scrubs.
-    const out = S.height * (0.52 + 0.42 * ease(0.55, 1)); // how far up the box its middle is
+    const out = S.height * (0.47 + 0.47 * ease(0.8, 1)); // how far up the box its middle is
     const inBox = {
       x: sponge.x - out * Math.cos(tip) * Math.sin(roll),
       y: sponge.y + out * Math.cos(tip) * Math.cos(roll),
-      z: 1090,
+      z: 1100 + out * Math.sin(tip),
       tip,
       yaw,
       roll,

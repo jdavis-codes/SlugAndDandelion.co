@@ -510,7 +510,7 @@ body.crayon-open .crayon-nook, body.eraser-open .eraser-nook { display: none; }
   z-index: 42;
   left: 0;
   bottom: 0;
-  width: 178px;
+  width: 230px;
   height: 196px;
   touch-action: none;
   cursor: pointer;
