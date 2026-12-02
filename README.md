@@ -161,7 +161,9 @@ One-time setup in the Cloudflare dashboard:
    3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and copy the number at `message.chat.id`.
    4. Add `TELEGRAM_BOT_TOKEN` (as a secret) and `TELEGRAM_CHAT_ID` to the Pages project, then redeploy. Several chat ids can be comma separated (each person presses Start first); a group's id works too, once the bot is added to the group.
 
-   Without them nothing is sent. The message has the name, plus-ones, position and department, both messages, contact details and the new headcount.
+   Without them nothing is sent. To check it, open `/api/notify-test?key=YOUR_ADMIN_KEY`: it sends a test message and shows which variables are set and what Telegram answered. Variables only reach deployments built after they were added, and Production and Preview each have their own.
+
+   The message has the name, plus-ones, position and department, both messages, contact details and the new headcount.
 
 Archived sites have no database: when one that used Supabase is moved to `archive/`, export its tables to `data/*.json` (public — leave out contact details and private notes) and have its JS fall back to those files, as `archive/2026-08-SPORTS/js/rsvp.js` does.
 

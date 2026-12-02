@@ -2,11 +2,11 @@
 // Set on the Pages project (Settings → Variables and Secrets):
 //   TELEGRAM_BOT_TOKEN   the bot's token from @BotFather (as a secret)
 //   TELEGRAM_CHAT_ID     who to message: one chat id or several, comma separated
-// With either missing, nothing is sent.
+// With either missing, nothing is sent. /api/notify-test?key=ADMIN_KEY sends a
+// test message and reports what Telegram said.
 
 export async function notifyRsvp(env, rsvp, headcount) {
-  const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_CHAT_ID: to } = env;
-  if (!token || !to) return;
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
 
   const role = [rsvp.position, rsvp.dept].filter(Boolean).join(", ");
   const lines = [
@@ -16,21 +16,30 @@ export async function notifyRsvp(env, rsvp, headcount) {
     [rsvp.email, rsvp.phone].filter(Boolean).join(" · "),
     `Headcount: ${headcount}`,
   ];
-  const text = lines.filter(Boolean).join("\n");
+  await sendTelegram(env, lines.filter(Boolean).join("\n"));
+}
 
+// Sends one message to every chat in TELEGRAM_CHAT_ID and says how each went:
+// [{ chat, ok, status, detail }]. Never throws.
+export async function sendTelegram(env, text) {
+  const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_CHAT_ID: to } = env;
+  if (!token || !to) return [];
   const chats = to.split(",").map((id) => id.trim()).filter(Boolean);
-  // A message is a nice-to-have: an RSVP is never refused because one failed.
-  await Promise.all(
+  return Promise.all(
     chats.map(async (chat) => {
       try {
-        const resp = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        const resp = await fetch(`https://api.telegram.org/bot${token.trim()}/sendMessage`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ chat_id: chat, text, link_preview_options: { is_disabled: true } }),
         });
-        if (!resp.ok) console.error("RSVP message failed", resp.status, await resp.text());
+        const detail = resp.ok ? "sent" : (await resp.text()).slice(0, 300);
+        if (!resp.ok) console.error("RSVP message failed", resp.status, detail);
+        return { chat, ok: resp.ok, status: resp.status, detail };
       } catch (err) {
-        console.error("RSVP message failed", String(err?.message)); // (not the error itself: its URL holds the token)
+        // (not the error itself: its URL holds the token)
+        console.error("RSVP message failed", String(err?.message));
+        return { chat, ok: false, status: 0, detail: "Could not reach Telegram." };
       }
     })
   );
