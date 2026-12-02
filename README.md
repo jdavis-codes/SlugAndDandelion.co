@@ -155,7 +155,13 @@ One-time setup in the Cloudflare dashboard:
 2. **Pages project → Settings → Bindings → Add → D1 database**, variable name `DB`, for both Production and Preview. Redeploy.
 3. Optional: add a secret `ADMIN_KEY` to read the hosts-only columns (email, phone, fav color, birthday, message to the host) at `/api/rsvp?key=YOUR_KEY`.
 
-4. Optional: to get a text when someone RSVPs (`functions/_notify.js`, through Twilio), add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (as a secret), `TWILIO_FROM` (your Twilio number, `+1…`, or a Messaging Service SID, `MG…`) and `NOTIFY_TO` (the number to text, `+1…`; several can be comma separated), then redeploy. Without them nothing is sent. The text has the name, plus-ones, position and department, both messages, contact details and the new headcount.
+4. Optional: to get a Telegram message when someone RSVPs (`functions/_notify.js`):
+   1. In Telegram, message **@BotFather**, send `/newbot` and follow the prompts. It gives you a token.
+   2. Open your new bot and press **Start** (a bot can only message people who have started it).
+   3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and copy the number at `message.chat.id`.
+   4. Add `TELEGRAM_BOT_TOKEN` (as a secret) and `TELEGRAM_CHAT_ID` to the Pages project, then redeploy. Several chat ids can be comma separated (each person presses Start first); a group's id works too, once the bot is added to the group.
+
+   Without them nothing is sent. The message has the name, plus-ones, position and department, both messages, contact details and the new headcount.
 
 Archived sites have no database: when one that used Supabase is moved to `archive/`, export its tables to `data/*.json` (public — leave out contact details and private notes) and have its JS fall back to those files, as `archive/2026-08-SPORTS/js/rsvp.js` does.
 
