@@ -101,7 +101,7 @@ main {
 
 .card {
   margin: -6px 12px 0;
-  padding: 34px 0 30px;
+  padding: 34px 0 0;
   background: var(--card) url("assets/paper-card.webp?v=__ASSET_VERSION__") 0 0 / 400px auto;
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
 }
@@ -209,7 +209,8 @@ main {
   text-align: center;
 }
 
-.sign { padding: 0 18px 28px; text-align: right; }
+/* As much paper below the button as either side of it. */
+.sign { padding: 0 18px 18px; text-align: right; }
 
 .signature {
   width: 68%;
@@ -249,7 +250,8 @@ button:hover { background: transparent; color: var(--ink); }
 button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 button:disabled { opacity: 0.6; cursor: wait; }
 
-#rsvp-status { min-height: 1.3em; margin: 12px 0 0; text-align: center; }
+#rsvp-status { margin: 12px 0 0; text-align: center; }
+#rsvp-status:empty { display: none; } /* no room kept for a message that isn't there */
 #rsvp-status.error { color: var(--error); }
 
 /* ── Time card rack ─────────────────────────────────────────────────────── */
