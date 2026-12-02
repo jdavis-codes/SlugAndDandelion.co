@@ -21,6 +21,6 @@ import { sendWebPush } from "./_webpush.js";
 // reached anyone at all. Never throws.
 export async function notifyHosts(env, d1, message) {
   const text = [message.title, message.body].filter(Boolean).join("\n");
-  const [telegram, push] = await Promise.all([sendTelegram(env, text), sendWebPush(env, d1, message)]);
+  const [telegram, push] = await Promise.all([sendTelegram(env, text), sendWebPush(d1, message)]);
   return { delivered: [...telegram, ...push].some((r) => r.ok), telegram, push };
 }

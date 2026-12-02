@@ -1,9 +1,9 @@
 // Signing a host's device up for web push notices (the /hosts/ page uses this).
-//   GET    /api/push   → { publicKey }   the site's push key, or null if web push is not set up
+//   GET    /api/push   → { publicKey }   the site's push key (null without a database)
 //   POST   /api/push   { key, subscription, label? }   sign this device up (key: the ADMIN_KEY secret)
 //   DELETE /api/push   { key, endpoint }               sign it off again
 
-import { pushReady, removeSubscription, saveSubscription } from "../_webpush.js";
+import { removeSubscription, saveSubscription, siteKeys } from "../_webpush.js";
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -12,8 +12,8 @@ function json(body, status = 200) {
   });
 }
 
-export function onRequestGet({ env }) {
-  return json({ publicKey: pushReady(env) ? env.VAPID_PUBLIC_KEY.trim() : null });
+export async function onRequestGet({ env }) {
+  return json({ publicKey: env.DB ? (await siteKeys(env.DB)).public : null });
 }
 
 // Reads the request and checks it is from a host. Returns [body] or [null, refusal].
@@ -33,7 +33,6 @@ async function fromHost(env, request) {
 export async function onRequestPost({ env, request }) {
   const [body, refusal] = await fromHost(env, request);
   if (refusal) return refusal;
-  if (!pushReady(env)) return json({ error: "Web push is not set up yet (VAPID keys are missing)." }, 503);
   if (!(await saveSubscription(env.DB, body.subscription, body.label))) return json({ error: "That is not a push subscription." }, 400);
   return json({ ok: true }, 201);
 }

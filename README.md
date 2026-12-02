@@ -174,16 +174,16 @@ bash build.sh && npx wrangler pages dev dist --d1 DB
 
 ## Host notices
 
-The site can tell the hosts' phones when something happens on it. None of this belongs to a month: the code is in `functions/` and `shared/`, the variables stay on the Pages project, and signed-up devices stay in the database, so **a new month needs no setup**.
+The site can tell the hosts' phones when something happens on it. None of this belongs to a month: the code is in `functions/` and `shared/`, Telegram's variables stay on the Pages project, and signed-up devices stay in the database, so **a new month needs no setup**.
 
 There are two channels. Each is off until it is set up, and a notice goes out on every one that is on.
 
 | Channel | What you get | Set up |
 |---|---|---|
 | Telegram (`functions/_telegram.js`) | A bot messages a chat or a group | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
-| Web push (`functions/_webpush.js`) | A notification on each signed-up device, sent by the site itself | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, then sign up devices on `/hosts/` |
+| Web push (`functions/_webpush.js`) | A notification on each signed-up device, sent by the site itself | Nothing: sign up devices on `/hosts/` |
 
-Variables go on the Cloudflare Pages project (Settings → Variables and Secrets). They only reach deployments built after they were added, and Production and Preview each have their own.
+Telegram's variables go on the Cloudflare Pages project (Settings → Variables and Secrets). They only reach deployments built after they were added, and Production and Preview each have their own.
 
 **`/hosts/`** (unlinked; it asks for the `ADMIN_KEY` secret) is where a host turns notices on for a device and sends a test on every channel. The test shows which variables are set and what each channel answered. `/api/notify-test?key=YOUR_ADMIN_KEY` is the same test as plain JSON.
 
@@ -196,9 +196,9 @@ Variables go on the Cloudflare Pages project (Settings → Variables and Secrets
 
 ### Web push
 
-1. Open `/hosts/` and press **Make a key pair**. Add the two values as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (as a secret), then redeploy. This is done once; changing the keys later signs every device off.
-2. On each device, open `/hosts/`, enter the hosts' key and press **Turn on notices here**. On an iPhone or iPad, first add the page to the Home Screen (Share → Add to Home Screen) and open it from there: Apple only allows notifications from sites saved that way.
-3. Optional: `VAPID_SUBJECT`, a contact for the push services (`mailto:you@example.com` or an https address). It defaults to the site's address.
+On each device, open `/hosts/`, enter the hosts' key and press **Turn on notices here**. That's all. On an iPhone or iPad, first add the page to the Home Screen (Share → Add to Home Screen) and open it from there: Apple only allows notifications from sites saved that way.
+
+The push services only take notices signed with a key pair, so the site makes its own the first time it is needed and keeps it in the `push_keys` table. Emptying that table signs every device off.
 
 A device whose browser has dropped its subscription is forgotten the next time a notice is sent.
 

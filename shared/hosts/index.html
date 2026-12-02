@@ -36,7 +36,6 @@
         #status.bad { color: var(--bad); }
         pre { margin: 10px 0 0; padding: 10px; overflow-x: auto; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
         pre:empty { display: none; }
-        pre + .note { margin-top: 10px; }
         ol { margin: 0 0 10px; padding-left: 20px; }
     </style>
 </head>
@@ -66,20 +65,11 @@
             </ol>
             <p class="note">Apple only allows notifications from sites saved this way.</p>
         </section>
-
-        <section id="setup" hidden>
-            <h2>Web push is not set up on the site yet</h2>
-            <p>It needs a key pair, made once. Make one here, then add both values to the Cloudflare Pages project (Settings → Variables and Secrets, for Production and Preview) and redeploy.</p>
-            <button id="make">Make a key pair</button>
-            <pre id="keys"></pre>
-            <p class="note">The keys are made in this browser and sent nowhere. The private one is a secret: add it as one, and don't keep a copy.</p>
-        </section>
     </main>
 
     <script>
     (() => {
       const $ = (id) => document.getElementById(id);
-      const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       const unb64u = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
       const remembered = (name) => { try { return localStorage.getItem(name) || ""; } catch { return ""; } };
       const remember = (name, value) => { try { localStorage.setItem(name, value); } catch {} };
@@ -115,9 +105,8 @@
         } catch (err) {
           return say(err.message, true);
         }
-        $("setup").hidden = Boolean(publicKey);
         $("install").hidden = supported || !apple;
-        if (!publicKey) return say("Web push is not set up on the site yet (see below). Telegram can still be tested.");
+        if (!publicKey) return say("The site has no database yet, so it can't sign devices up.", true);
         if (!supported) return say(apple ? "Add this page to the Home Screen to get notices here (see below)." : "This browser can't show notifications.", true);
         const current = await (await worker()).pushManager.getSubscription();
         $("on").disabled = false;
@@ -177,13 +166,6 @@
         } catch (err) {
           say(err.message || "That didn't work.", true);
         }
-      });
-
-      $("make").addEventListener("click", async () => {
-        const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
-        const pub = b64u(await crypto.subtle.exportKey("raw", pair.publicKey));
-        const priv = (await crypto.subtle.exportKey("jwk", pair.privateKey)).d;
-        $("keys").textContent = `VAPID_PUBLIC_KEY\n${pub}\n\nVAPID_PRIVATE_KEY (secret)\n${priv}`;
       });
 
       refresh();

@@ -9,7 +9,7 @@
 import { PARTY } from "../_party.js";
 import { notifyHosts } from "../_notify.js";
 import { sendPendingRsvps } from "../_rsvp_notices.js";
-import { pushReady } from "../_webpush.js";
+import { listSubscriptions } from "../_webpush.js";
 import { db } from "./rsvp.js";
 
 export async function onRequestGet({ env, request }) {
@@ -18,10 +18,11 @@ export async function onRequestGet({ env, request }) {
   let body = { error: env.ADMIN_KEY ? "Wrong key." : "ADMIN_KEY is not set on this deployment." };
   if (admin) {
     const d1 = await db(env);
+    const devices = d1 ? await listSubscriptions(d1) : []; // (before the test: it forgets dead ones)
     const test = await notifyHosts(env, d1, { title: "Test notice", body: "It works.", url: "/hosts/", tag: "test" });
     body = {
       telegram: { TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN ? "set" : "missing", TELEGRAM_CHAT_ID: env.TELEGRAM_CHAT_ID ? "set" : "missing", results: test.telegram },
-      push: { VAPID_PUBLIC_KEY: env.VAPID_PUBLIC_KEY ? "set" : "missing", VAPID_PRIVATE_KEY: env.VAPID_PRIVATE_KEY ? "set" : "missing", ready: pushReady(env), results: test.push },
+      push: { devices: devices.map((d) => d.label || new URL(d.endpoint).hostname), results: test.push },
     };
     if (d1) body.rsvps = test.delivered ? await sendPendingRsvps(env, d1, PARTY) : { sent: 0, pending: "not checked: the test reached nobody" };
   }

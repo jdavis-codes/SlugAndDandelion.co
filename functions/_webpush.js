@@ -2,18 +2,18 @@
 // straight to the hosts' browsers and phones, with no third party but the
 // browser's own push service. Devices sign up on /hosts/ and are kept in the
 // push_subscriptions table, which carries over from month to month.
-// Set on the Pages project (Settings → Variables and Secrets):
-//   VAPID_PUBLIC_KEY    the site's push key pair; /hosts/ can make one
-//   VAPID_PRIVATE_KEY   (as a secret)
-//   VAPID_SUBJECT       optional: a contact for the push services, as
-//                       "mailto:you@example.com" or an https address
-// With either key missing this channel is off.
+// There is nothing to set up: it is on once a device has signed up.
+//
+// The push services (Apple's, Google's, Mozilla's) only take notices signed
+// with a key pair that the device was signed up under. The site makes its own
+// the first time it is needed and keeps it in the push_keys table. Emptying
+// that table signs every device off.
 //
 // Everything here is the Web Push standard done with Web Crypto: the message is
 // encrypted for one browser (RFC 8291, aes128gcm) and the request is signed
 // with the site's key (VAPID, RFC 8292).
 
-const DEFAULT_SUBJECT = "https://sluganddandelion.co";
+const CONTACT = "https://sluganddandelion.co"; // who the push services can reach about this sender
 const TTL = 24 * 60 * 60; // how long a push service holds a notice for a phone that is off
 
 const encoder = new TextEncoder();
@@ -31,28 +31,45 @@ function concat(...parts) {
   return out;
 }
 
-export const pushReady = (env) => Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY);
-
 // ── Who is signed up ─────────────────────────────────────────────────────────
 
 let ready;
 async function table(d1) {
   ready ??= d1
-    .prepare(
-      `create table if not exists push_subscriptions (
-        endpoint   text primary key,
-        p256dh     text not null,
-        auth       text not null,
-        label      text,
-        created_at text not null default (datetime('now'))
-      )`
-    )
-    .run()
+    .batch([
+      d1.prepare(
+        `create table if not exists push_subscriptions (
+          endpoint   text primary key,
+          p256dh     text not null,
+          auth       text not null,
+          label      text,
+          created_at text not null default (datetime('now'))
+        )`
+      ),
+      // One row: the site's key pair, as base64url (the public point and the private number).
+      d1.prepare("create table if not exists push_keys (id integer primary key check (id = 1), public text not null, private text not null)"),
+    ])
     .catch((err) => {
       ready = undefined;
       throw err;
     });
   await ready;
+}
+
+// The site's key pair, { public, private }, made on first use.
+export async function siteKeys(d1) {
+  await table(d1);
+  const stored = () => d1.prepare("select public, private from push_keys where id = 1").first();
+  let keys = await stored();
+  if (!keys) {
+    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+    const pub = b64u(await crypto.subtle.exportKey("raw", pair.publicKey));
+    const { d } = await crypto.subtle.exportKey("jwk", pair.privateKey);
+    // If two requests make one at once, the first in is kept and both use it.
+    await d1.prepare("insert or ignore into push_keys (id, public, private) values (1, ?, ?)").bind(pub, d).run();
+    keys = await stored();
+  }
+  return keys;
 }
 
 // `subscription` is what the browser's PushSubscription.toJSON() gives.
@@ -95,14 +112,14 @@ export async function listSubscriptions(d1) {
 // worker, shared/hosts/sw.js, turns it into a notification) and says how each
 // went: [{ to, ok, status, detail }]. Never throws. A device whose browser has
 // dropped its subscription is forgotten.
-export async function sendWebPush(env, d1, message) {
-  if (!pushReady(env) || !d1) return [];
+export async function sendWebPush(d1, message) {
+  if (!d1) return [];
   let devices;
   let signer;
   try {
     devices = await listSubscriptions(d1);
     if (!devices.length) return [];
-    signer = await vapidSigner(env);
+    signer = await vapidSigner(await siteKeys(d1));
   } catch (err) {
     console.error("Web push failed", String(err?.message));
     return [{ to: "web push", ok: false, status: 0, detail: `Could not start: ${String(err?.message)}` }];
@@ -148,9 +165,8 @@ export async function sendWebPush(env, d1, message) {
 // VAPID: proof to the push service that the request comes from this site. A
 // short-lived token naming the service, signed with the site's private key.
 // Returns a function giving the Authorization header for one push service.
-async function vapidSigner(env) {
-  const publicKey = unb64u(env.VAPID_PUBLIC_KEY); // 0x04, then x and y, 32 bytes each
-  if (publicKey.length !== 65) throw new Error("VAPID_PUBLIC_KEY is not a push public key.");
+async function vapidSigner(keys) {
+  const publicKey = unb64u(keys.public); // 0x04, then x and y, 32 bytes each
   const key = await crypto.subtle.importKey(
     "jwk",
     {
@@ -158,7 +174,7 @@ async function vapidSigner(env) {
       crv: "P-256",
       x: b64u(publicKey.slice(1, 33)),
       y: b64u(publicKey.slice(33, 65)),
-      d: b64u(unb64u(env.VAPID_PRIVATE_KEY)),
+      d: keys.private,
     },
     { name: "ECDSA", namedCurve: "P-256" },
     false,
@@ -167,7 +183,7 @@ async function vapidSigner(env) {
   const tokens = new Map(); // one per push service
   return async (audience) => {
     if (!tokens.has(audience)) {
-      const claims = { aud: audience, exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60, sub: env.VAPID_SUBJECT || DEFAULT_SUBJECT };
+      const claims = { aud: audience, exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60, sub: CONTACT };
       const unsigned = `${b64u(encoder.encode('{"typ":"JWT","alg":"ES256"}'))}.${b64u(encoder.encode(JSON.stringify(claims)))}`;
       const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, encoder.encode(unsigned));
       tokens.set(audience, `${unsigned}.${b64u(signature)}`);
