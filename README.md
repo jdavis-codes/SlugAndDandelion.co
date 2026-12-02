@@ -204,6 +204,18 @@ A device whose browser has dropped its subscription is forgotten the next time a
 
 If a device gets nothing, check that the system allows the browser's notifications (on a Mac: System Settings → Notifications → the browser, and Focus). In Chrome, `chrome://gcm-internals` (press Start Recording, then send a test) shows whether a push arrived and whether it could be read.
 
+### Sluggy
+
+Sluggy, the slug from the first office party, crawls along the bottom of Slug Central; tap him and he stops to type out a fact (`shared/hosts/sluggy.js`). His facts are the D1 table `sluggy_facts`, made with the first party's paper facts the first time it is needed, and they carry over from month to month. Edit them in the Cloudflare dashboard (D1 → your database → `sluggy_facts`), or in its console:
+
+```sql
+insert into sluggy_facts (fact) values ('Slugs have four noses.');
+update sluggy_facts set fact = 'Something new.' where id = 3;
+delete from sluggy_facts where id = 3;
+```
+
+The app picks up changes the next time it opens or comes back to the front, with no deploy. An empty table leaves him with nothing to say.
+
 ### Being told about something else
 
 `functions/_notify.js` knows nothing about RSVPs. From any function:

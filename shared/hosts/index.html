@@ -76,6 +76,26 @@
         .panel-head h2 { margin: 0; font-size: 1.15rem; }
         #controls h3 { margin: 20px 0 8px; font-size: 0.875rem; font-weight: 600; color: var(--soft); }
         @media (prefers-reduced-motion: reduce) { #controls, #backdrop { transition: none; } }
+
+        /* Sluggy, along the bottom (sluggy.js). Drawn in the ink colour, so he
+           shows in dark mode too; room is left below the list for him. */
+        body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+        .sluggy, .sluggy-hitbox { position: fixed; left: 0; bottom: env(safe-area-inset-bottom); z-index: 5; width: 88px; }
+        .sluggy {
+            aspect-ratio: 99.65 / 33.49; transform-origin: 50% 100%; pointer-events: none;
+            background: var(--ink); -webkit-mask: url("sluggy.svg") center / contain no-repeat; mask: url("sluggy.svg") center / contain no-repeat;
+        }
+        .sluggy-hitbox { height: 48px; padding: 0; background: none; border: 0; border-radius: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .sluggy-bubble {
+            position: fixed; z-index: 6; bottom: calc(46px + env(safe-area-inset-bottom)); display: none;
+            max-width: min(280px, calc(100vw - 16px)); padding: 7px 10px;
+            background: var(--panel); color: var(--ink); border: 2px solid var(--ink); border-radius: 8px;
+            box-shadow: 2px 2px 0 var(--line); font-size: 0.875rem; line-height: 1.35; pointer-events: none;
+        }
+        .sluggy-bubble.show { display: block; }
+        .sluggy-bubble::after, .sluggy-bubble::before { content: ""; position: absolute; left: var(--tail, 24px); width: 0; height: 0; translate: -50% 0; }
+        .sluggy-bubble::after { bottom: -10px; border: solid transparent; border-width: 10px 7px 0; border-top-color: var(--ink); }
+        .sluggy-bubble::before { bottom: -6px; z-index: 1; border: solid transparent; border-width: 7px 5px 0; border-top-color: var(--panel); }
     </style>
 </head>
 <body>
@@ -125,6 +145,7 @@
         <p id="status" role="status" aria-live="polite"></p>
     </section>
 
+    <script src="sluggy.js"></script>
     <script>
     (() => {
       const $ = (id) => document.getElementById(id);
