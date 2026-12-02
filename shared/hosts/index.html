@@ -38,12 +38,52 @@
         #status:empty { display: none; }
         #status.bad { color: var(--bad); }
         ol { margin: 0 0 10px; padding-left: 20px; }
-        li + li { margin-top: 4px; }
+        #steps li + li { margin-top: 4px; }
+
+        /* The guest list, once the key is in. */
+        .count { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+        .count b { font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+        .count + .note { margin: 4px 0 0; }
+        #rsvps { list-style: none; margin: 0; padding: 0; }
+        #rsvps li { padding: 12px 0; border-top: 1px solid var(--line); }
+        #rsvps li:first-child { padding-top: 0; border-top: 0; }
+        #rsvps li:last-child { padding-bottom: 0; }
+        .who { display: flex; justify-content: space-between; gap: 12px; }
+        .who b { overflow-wrap: anywhere; }
+        .who time { flex: none; color: var(--soft); font-size: 0.8rem; white-space: nowrap; }
+        .role { color: var(--soft); font-size: 0.875rem; overflow-wrap: anywhere; }
+        .said { margin: 6px 0 0; font-size: 0.9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+        .said span { color: var(--soft); }
+        .contact { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.9rem; }
+        .contact a { color: var(--accent); overflow-wrap: anywhere; }
+
+        /* Settings: a panel that slides in from the right, over a dimmed page. */
+        .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        button.icon { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 8px; }
+        #backdrop { position: fixed; inset: 0; z-index: 10; background: rgba(0, 0, 0, 0.35); opacity: 0; pointer-events: none; transition: opacity 200ms; }
+        #controls {
+            position: fixed; z-index: 11; top: 0; right: 0; bottom: 0;
+            width: min(360px, 88vw); margin: 0; overflow-y: auto;
+            padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) 16px;
+            border: 0; border-left: 1px solid var(--line); border-radius: 0;
+            box-shadow: -8px 0 24px rgba(0, 0, 0, 0.18);
+            translate: 100% 0; visibility: hidden;
+            transition: translate 260ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 260ms;
+        }
+        body.settings-open #controls { translate: 0 0; visibility: visible; transition-delay: 0s; }
+        body.settings-open #backdrop { opacity: 1; pointer-events: auto; }
+        .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+        .panel-head h2 { margin: 0; font-size: 1.15rem; }
+        #controls h3 { margin: 20px 0 8px; font-size: 0.875rem; font-weight: 600; color: var(--soft); }
+        @media (prefers-reduced-motion: reduce) { #controls, #backdrop { transition: none; } }
     </style>
 </head>
 <body>
     <main>
-        <h1>Host notices</h1>
+        <div class="top">
+            <h1>Host notices</h1>
+            <button id="open-settings" class="icon" hidden aria-label="Settings" aria-controls="controls" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        </div>
         <p class="lede">Get a notification on this device when something happens on the site, such as a new RSVP.</p>
 
         <!-- In a browser tab: how to install it, for the browser in use. -->
@@ -57,17 +97,34 @@
             <p class="note" id="why">Notices arrive through the app, so they work even when no tab is open.</p>
         </section>
 
-        <!-- In the installed app. -->
-        <section id="controls" hidden>
-            <label>Hosts' key<input type="password" id="key" autocomplete="current-password"></label>
-            <label>Name for this device<input type="text" id="label" maxlength="60" autocomplete="off"></label>
-            <div class="row">
-                <button id="on" disabled>Turn on notices</button>
-                <button id="off" class="quiet" hidden>Turn off</button>
-            </div>
-            <p id="status" role="status" aria-live="polite"></p>
+        <!-- In the installed app, once the key is in: who is coming. -->
+        <section id="summary" hidden>
+            <p class="count"><b id="headcount">0</b> <span id="headcount-word">people coming</span></p>
+            <p class="note" id="breakdown"></p>
         </section>
+        <section id="list" hidden>
+            <h2>RSVPs</h2>
+            <ul id="rsvps"></ul>
+        </section>
+
     </main>
+
+    <!-- In the installed app: settings, in a panel from the side (the gear). -->
+    <div id="backdrop"></div>
+    <section id="controls" hidden aria-label="Settings">
+        <div class="panel-head">
+            <h2>Settings</h2>
+            <button id="close-settings" class="icon" aria-label="Close settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <label>Hosts' key<input type="password" id="key" autocomplete="current-password"></label>
+        <label>Name for this device<input type="text" id="label" maxlength="60" autocomplete="off"></label>
+        <h3>Notices on this device</h3>
+        <div class="row">
+            <button id="on" disabled>Turn on notices</button>
+            <button id="off" class="quiet" hidden>Turn off</button>
+        </div>
+        <p id="status" role="status" aria-live="polite"></p>
+    </section>
 
     <script>
     (() => {
@@ -135,10 +192,28 @@
       const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
       let publicKey = null;
 
+      // ── Settings panel ───────────────────────────────────────────────────
       $("controls").hidden = false;
+      $("controls").inert = true;
+      $("open-settings").hidden = false;
+      function settings(open) {
+        document.body.classList.toggle("settings-open", open);
+        $("controls").inert = !open;
+        $("open-settings").setAttribute("aria-expanded", String(open));
+        if (open) setTimeout(() => (!$("key").value ? $("key") : $("close-settings")).focus({ preventScroll: true }), 50);
+        else if (document.activeElement && $("controls").contains(document.activeElement)) $("open-settings").focus();
+      }
+      $("open-settings").addEventListener("click", () => settings(true));
+      $("close-settings").addEventListener("click", () => settings(false));
+      $("backdrop").addEventListener("click", () => settings(false));
+      addEventListener("keydown", (event) => event.key === "Escape" && settings(false));
       $("key").value = remembered("hosts-key");
       $("label").value = remembered("hosts-device") || (navigator.userAgent.match(/iPhone|iPad|Android|Macintosh|Windows|Linux/) || ["This device"])[0].replace("Macintosh", "Mac");
-      $("key").addEventListener("change", () => remember("hosts-key", $("key").value.trim()));
+      $("key").addEventListener("change", () => {
+        remember("hosts-key", $("key").value.trim());
+        say("");
+        loadGuests();
+      });
       $("label").addEventListener("change", () => remember("hosts-device", $("label").value.trim()));
 
       async function api(method, body) {
@@ -208,6 +283,83 @@
         refresh();
       });
 
+      // ── Who is coming (needs the key) ────────────────────────────────────
+      // GET /api/rsvp with the key gives every column, contact details too.
+      const el = (tag, text, cls) => {
+        const node = document.createElement(tag);
+        if (text != null) node.textContent = text;
+        if (cls) node.className = cls;
+        return node;
+      };
+      const filedAt = (utc) => {
+        const at = new Date(`${String(utc).replace(" ", "T")}Z`);
+        return isNaN(at) ? "" : at.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      };
+      const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+      // Without a working key there is nothing to show: the settings open to ask for one.
+      function showGuests(on) {
+        $("summary").hidden = $("list").hidden = !on;
+        if (!on) settings(true);
+      }
+
+      async function loadGuests() {
+        const key = $("key").value.trim();
+        if (!key) return showGuests(false);
+        let data;
+        try {
+          const resp = await fetch(`/api/rsvp?key=${encodeURIComponent(key)}`, { cache: "no-store" });
+          data = await resp.json().catch(() => ({}));
+          if (resp.status === 403) {
+            showGuests(false);
+            return say("That key isn't right.", true);
+          }
+          if (!resp.ok) throw new Error(data.error || `The site answered ${resp.status}.`);
+        } catch (err) {
+          return say(err.message || "Couldn't load the guest list.", true);
+        }
+
+        const rsvps = data.rsvps.slice().sort((a, b) => b.id - a.id); // newest first
+        const guests = rsvps.reduce((n, r) => n + (r.guests || 0), 0);
+        $("headcount").textContent = data.headcount;
+        $("headcount-word").textContent = data.headcount === 1 ? "person coming" : "people coming";
+        $("breakdown").textContent = `${plural(rsvps.length, "RSVP", "RSVPs")}${guests ? ` + ${plural(guests, "guest", "guests")}` : ""}`;
+
+        const list = $("rsvps");
+        list.replaceChildren();
+        if (!rsvps.length) list.append(el("li", "No RSVPs yet.", "note"));
+        for (const r of rsvps) {
+          const li = el("li");
+          const who = el("div", null, "who");
+          who.append(el("b", r.guests ? `${r.name} +${r.guests}` : r.name));
+          const when = el("time", filedAt(r.created_at));
+          when.dateTime = `${String(r.created_at).replace(" ", "T")}Z`;
+          who.append(when);
+          li.append(who);
+          const role = [r.position, r.dept].filter(Boolean).join(", ");
+          if (role) li.append(el("div", role, "role"));
+          for (const [label, text] of [["To the host", r.message], ["To the boss", r.boss_message], ["Fav color", r.fav_color], ["Birthday", r.birthday]]) {
+            if (!text) continue;
+            const said = el("p", null, "said");
+            said.append(el("span", `${label}: `), text);
+            li.append(said);
+          }
+          if (r.email || r.phone) {
+            const contact = el("p", null, "contact");
+            if (r.email) Object.assign(contact.appendChild(el("a", r.email)), { href: `mailto:${r.email}` });
+            if (r.phone) Object.assign(contact.appendChild(el("a", r.phone)), { href: `tel:${r.phone.replace(/[^+\d]/g, "")}` });
+            li.append(contact);
+          }
+          list.append(li);
+        }
+        showGuests(true);
+      }
+
+      // Kept fresh: on opening, on coming back to the app, and when a notice arrives.
+      document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && loadGuests());
+      if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (event) => event.data === "notice" && loadGuests());
+
+      loadGuests();
       refresh();
     })();
     </script>
