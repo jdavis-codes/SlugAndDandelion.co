@@ -38,7 +38,25 @@
         #status:empty { display: none; }
         #status.bad { color: var(--bad); }
         ol { margin: 0 0 10px; padding-left: 20px; }
-        li + li { margin-top: 4px; }
+        #steps li + li { margin-top: 4px; }
+
+        /* The guest list, once the key is in. */
+        .count { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+        .count b { font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+        .count + .note { margin: 4px 0 0; }
+        #rsvps { list-style: none; margin: 0; padding: 0; }
+        #rsvps li { padding: 12px 0; border-top: 1px solid var(--line); }
+        #rsvps li:first-child { padding-top: 0; border-top: 0; }
+        #rsvps li:last-child { padding-bottom: 0; }
+        .who { display: flex; justify-content: space-between; gap: 12px; }
+        .who b { overflow-wrap: anywhere; }
+        .who time { flex: none; color: var(--soft); font-size: 0.8rem; white-space: nowrap; }
+        .role { color: var(--soft); font-size: 0.875rem; overflow-wrap: anywhere; }
+        .said { margin: 6px 0 0; font-size: 0.9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+        .said span { color: var(--soft); }
+        .contact { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.9rem; }
+        .contact a { color: var(--accent); overflow-wrap: anywhere; }
+        #controls h2 { margin-bottom: 12px; }
     </style>
 </head>
 <body>
@@ -57,8 +75,19 @@
             <p class="note" id="why">Notices arrive through the app, so they work even when no tab is open.</p>
         </section>
 
+        <!-- In the installed app, once the key is in: who is coming. -->
+        <section id="summary" hidden>
+            <p class="count"><b id="headcount">0</b> <span id="headcount-word">people coming</span></p>
+            <p class="note" id="breakdown"></p>
+        </section>
+        <section id="list" hidden>
+            <h2>RSVPs</h2>
+            <ul id="rsvps"></ul>
+        </section>
+
         <!-- In the installed app. -->
         <section id="controls" hidden>
+            <h2 id="controls-title" hidden>This device</h2>
             <label>Hosts' key<input type="password" id="key" autocomplete="current-password"></label>
             <label>Name for this device<input type="text" id="label" maxlength="60" autocomplete="off"></label>
             <div class="row">
@@ -138,7 +167,11 @@
       $("controls").hidden = false;
       $("key").value = remembered("hosts-key");
       $("label").value = remembered("hosts-device") || (navigator.userAgent.match(/iPhone|iPad|Android|Macintosh|Windows|Linux/) || ["This device"])[0].replace("Macintosh", "Mac");
-      $("key").addEventListener("change", () => remember("hosts-key", $("key").value.trim()));
+      $("key").addEventListener("change", () => {
+        remember("hosts-key", $("key").value.trim());
+        say("");
+        loadGuests();
+      });
       $("label").addEventListener("change", () => remember("hosts-device", $("label").value.trim()));
 
       async function api(method, body) {
@@ -208,6 +241,82 @@
         refresh();
       });
 
+      // ── Who is coming (needs the key) ────────────────────────────────────
+      // GET /api/rsvp with the key gives every column, contact details too.
+      const el = (tag, text, cls) => {
+        const node = document.createElement(tag);
+        if (text != null) node.textContent = text;
+        if (cls) node.className = cls;
+        return node;
+      };
+      const filedAt = (utc) => {
+        const at = new Date(`${String(utc).replace(" ", "T")}Z`);
+        return isNaN(at) ? "" : at.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      };
+      const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+      function showGuests(on) {
+        $("summary").hidden = $("list").hidden = !on;
+        $("controls-title").hidden = !on;
+      }
+
+      async function loadGuests() {
+        const key = $("key").value.trim();
+        if (!key) return showGuests(false);
+        let data;
+        try {
+          const resp = await fetch(`/api/rsvp?key=${encodeURIComponent(key)}`, { cache: "no-store" });
+          data = await resp.json().catch(() => ({}));
+          if (resp.status === 403) {
+            showGuests(false);
+            return say("That key isn't right.", true);
+          }
+          if (!resp.ok) throw new Error(data.error || `The site answered ${resp.status}.`);
+        } catch (err) {
+          return say(err.message || "Couldn't load the guest list.", true);
+        }
+
+        const rsvps = data.rsvps.slice().sort((a, b) => b.id - a.id); // newest first
+        const guests = rsvps.reduce((n, r) => n + (r.guests || 0), 0);
+        $("headcount").textContent = data.headcount;
+        $("headcount-word").textContent = data.headcount === 1 ? "person coming" : "people coming";
+        $("breakdown").textContent = `${plural(rsvps.length, "RSVP", "RSVPs")}${guests ? ` + ${plural(guests, "guest", "guests")}` : ""}`;
+
+        const list = $("rsvps");
+        list.replaceChildren();
+        if (!rsvps.length) list.append(el("li", "No RSVPs yet.", "note"));
+        for (const r of rsvps) {
+          const li = el("li");
+          const who = el("div", null, "who");
+          who.append(el("b", r.guests ? `${r.name} +${r.guests}` : r.name));
+          const when = el("time", filedAt(r.created_at));
+          when.dateTime = `${String(r.created_at).replace(" ", "T")}Z`;
+          who.append(when);
+          li.append(who);
+          const role = [r.position, r.dept].filter(Boolean).join(", ");
+          if (role) li.append(el("div", role, "role"));
+          for (const [label, text] of [["To the host", r.message], ["To the boss", r.boss_message], ["Fav color", r.fav_color], ["Birthday", r.birthday]]) {
+            if (!text) continue;
+            const said = el("p", null, "said");
+            said.append(el("span", `${label}: `), text);
+            li.append(said);
+          }
+          if (r.email || r.phone) {
+            const contact = el("p", null, "contact");
+            if (r.email) Object.assign(contact.appendChild(el("a", r.email)), { href: `mailto:${r.email}` });
+            if (r.phone) Object.assign(contact.appendChild(el("a", r.phone)), { href: `tel:${r.phone.replace(/[^+\d]/g, "")}` });
+            li.append(contact);
+          }
+          list.append(li);
+        }
+        showGuests(true);
+      }
+
+      // Kept fresh: on opening, on coming back to the app, and when a notice arrives.
+      document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && loadGuests());
+      if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (event) => event.data === "notice" && loadGuests());
+
+      loadGuests();
       refresh();
     })();
     </script>

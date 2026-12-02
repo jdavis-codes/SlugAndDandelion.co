@@ -59,6 +59,6 @@ function describe(rsvp, headcount) {
   return {
     title: `RSVP: ${rsvp.name}${rsvp.guests ? ` +${rsvp.guests}` : ""}${role ? ` (${role})` : ""}`,
     body: lines.filter(Boolean).join("\n"),
-    url: "/",
+    url: "/hosts/", // tapping it opens the hosts app's guest list
   };
 }

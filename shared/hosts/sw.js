@@ -12,13 +12,17 @@ self.addEventListener("push", (event) => {
     notice = { title: event.data ? event.data.text() : "" };
   }
   event.waitUntil(
-    self.registration.showNotification(notice.title || "Something happened on the site", {
-      body: notice.body || "",
-      tag: notice.tag,
-      icon: "/hosts/icon-192.png",
-      badge: "/hosts/badge-96.png", // (Android shows only its shape, in white)
-      data: { url: notice.url || "/" },
-    })
+    Promise.all([
+      self.registration.showNotification(notice.title || "Something happened on the site", {
+        body: notice.body || "",
+        tag: notice.tag,
+        icon: "/hosts/icon-192.png",
+        badge: "/hosts/badge-96.png", // (Android shows only its shape, in white)
+        data: { url: notice.url || "/" },
+      }),
+      // An open hosts app reloads its guest list.
+      self.clients.matchAll({ type: "window" }).then((windows) => windows.forEach((w) => w.postMessage("notice"))),
+    ])
   );
 });
 
