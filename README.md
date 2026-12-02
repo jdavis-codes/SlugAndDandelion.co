@@ -233,7 +233,7 @@ await notifyHosts(env, env.DB, {
 
 `url` is where a tapped notification goes. It returns what each channel answered and never throws; call it inside `waitUntil(...)` so the visitor's reply doesn't wait on it.
 
-What an RSVP notice says is `describe()` in `functions/_rsvp_notices.js`: the name with plus-ones and the new headcount on the first line, their message to the host right after it (so both show on a locked phone), then position and department, guests, the message to the boss and contact details. Change it there if next month's form has different fields.
+What an RSVP notice says is `describe()` in `functions/_rsvp_notices.js`: the name with plus-ones and the new headcount on the first line, their message to the host right after it (so both show on a locked phone), then position and department and contact details. (The message to the boss is on their card and in Slug Central.) Change it there if next month's form has different fields.
 
 ### RSVPs that were missed
 

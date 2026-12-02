@@ -55,8 +55,6 @@ function describe(rsvp, headcount) {
     // Then their message to the host, so it shows on a locked phone too.
     body: [rsvp.message && `“${String(rsvp.message).trim()}”`, role].filter(Boolean).join("\n"),
     fields: [
-      ["Guests", rsvp.guests > 0 ? rsvp.guests : null],
-      ["To the boss", rsvp.boss_message],
       ["Email", rsvp.email],
       ["Phone", rsvp.phone],
       ["Filed", late ? `${String(rsvp.created_at).slice(0, 16)} UTC` : null],
