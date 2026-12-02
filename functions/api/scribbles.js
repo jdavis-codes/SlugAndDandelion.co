@@ -8,6 +8,7 @@
 // page's centre line, y from the top.
 
 import { PARTY } from "../_party.js";
+import { logEvent } from "../_history.js";
 
 const MAX_STROKES = 3000; // per party; the wall is full after that
 const MAX_POINTS = 400; // per stroke
@@ -81,6 +82,7 @@ export async function onRequestPost({ env, request }) {
     .prepare("insert into scribbles (party, color, points) values (?, ?, ?) returning id")
     .bind(PARTY, stroke.c, stroke.p)
     .first();
+  await logEvent(d1, PARTY, "draw", { id: row.id, c: stroke.c, p: JSON.parse(stroke.p) });
   return json({ ok: true, id: row.id }, 201);
 }
 
@@ -101,7 +103,12 @@ export async function onRequestPut({ env, request }) {
       d1.prepare("insert into scribbles (party, color, points) values (?, ?, ?) returning id").bind(PARTY, stroke.c, stroke.p)
     ),
   ]);
-  return json({ ok: true, ids: results.slice(remove.length).map((r) => r.results[0].id) });
+  const ids = results.slice(remove.length).map((r) => r.results[0].id);
+  await logEvent(d1, PARTY, "erase", {
+    remove,
+    add: add.map((stroke, i) => ({ id: ids[i], c: stroke.c, p: JSON.parse(stroke.p) })),
+  });
+  return json({ ok: true, ids });
 }
 
 export async function onRequestDelete({ env, request }) {
@@ -111,5 +118,6 @@ export async function onRequestDelete({ env, request }) {
   const ids = Array.isArray(body?.ids) ? body.ids.filter(Number.isInteger).slice(0, 200) : [];
   if (!ids.length) return json({ ok: true, erased: 0 });
   await d1.batch(ids.map((id) => d1.prepare("delete from scribbles where id = ? and party = ?").bind(id, PARTY)));
+  await logEvent(d1, PARTY, "remove", { ids });
   return json({ ok: true, erased: ids.length });
 }

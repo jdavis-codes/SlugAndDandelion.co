@@ -180,3 +180,7 @@ A box of crayons peeks out at the bottom of the page (`js/crayons.js`). Opening 
 ### Sound effects (2026-12)
 
 `js/sounds.js` synthesises every sound with Web Audio (no audio files): a time clock stamp when an RSVP is filed, paper slides for cards going in and out of pockets, a waxy scratch while drawing and a squeak while erasing (both louder the faster you move), cardboard thumps for the box lids and flaps, and a tick for picking up a crayon.
+
+### Drawing history (2026-12)
+
+Every wall stroke, erase and removal, and every change to a card's scribble, is appended to the `scribble_log` table (`functions/_history.js`) with a timestamp. `/back-office-tape.html` (unlinked, and it asks for the `ADMIN_KEY` secret) plays it back: play/pause, speed, a scrubber, and an option to squash quiet stretches; card scribbles are shown in a side panel as they stood at each point. `/api/history?key=…` returns the raw log, also only with `ADMIN_KEY`. The log only covers drawing done since it was added.
