@@ -37,6 +37,7 @@
         pre { margin: 10px 0 0; padding: 10px; overflow-x: auto; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
         pre:empty { display: none; }
         ol { margin: 0 0 10px; padding-left: 20px; }
+        h2.tests { margin: 18px 0 8px; font-size: 0.875rem; font-weight: 600; color: var(--soft); }
     </style>
 </head>
 <body>
@@ -56,7 +57,12 @@
             <div class="row">
                 <button id="on" disabled>Turn on notices here</button>
                 <button id="off" class="quiet" hidden>Turn off</button>
-                <button id="test" class="quiet">Send a test</button>
+            </div>
+            <h2 class="tests">Tests</h2>
+            <div class="row">
+                <button id="test-device" class="quiet" hidden>This device</button>
+                <button id="test-local" class="quiet" hidden>This device, without the server</button>
+                <button id="test" class="quiet">Everything</button>
             </div>
             <p id="status" role="status" aria-live="polite"></p>
             <pre id="report"></pre>
@@ -118,6 +124,8 @@
         $("on").disabled = false;
         $("on").textContent = current ? "Sign up again" : "Turn on notices here";
         $("off").hidden = !current;
+        $("test-device").hidden = !current;
+        $("test-local").hidden = Notification.permission !== "granted";
         if (current && !$("status").textContent) say("Notices are on for this device.");
       }
 
@@ -160,17 +168,41 @@
         refresh();
       });
 
-      $("test").addEventListener("click", async () => {
+      // Through the server: every channel, or just this device.
+      async function test(params = {}) {
         say("Sending…");
+        $("report").textContent = "";
         try {
-          const resp = await fetch(`/api/notify-test?key=${encodeURIComponent($("key").value.trim())}`, { cache: "no-store" });
+          const query = new URLSearchParams({ key: $("key").value.trim(), ...params });
+          const resp = await fetch(`/api/notify-test?${query}`, { cache: "no-store" });
           const data = await resp.json();
           if (!resp.ok) return say(data.error || `The site answered ${resp.status}.`, true);
-          const reached = [...data.telegram.results, ...data.push.results].filter((r) => r.ok).length;
-          say(reached ? `Sent. It reached ${reached} ${reached === 1 ? "place" : "places"}.` : "It reached nobody. See the details below.", !reached);
+          const reached = [...(data.telegram?.results || []), ...(data.push?.results || [])].filter((r) => r.ok).length;
+          if (params.device) say(reached ? "The push service took it. If nothing shows within a few seconds, try the test without the server." : "The push service refused it. See the details below.", !reached);
+          else say(reached ? `Sent. It reached ${reached} ${reached === 1 ? "place" : "places"}.` : "It reached nobody. See the details below.", !reached);
           $("report").textContent = JSON.stringify(data, null, 2);
         } catch (err) {
           say(err.message || "That didn't work.", true);
+        }
+      }
+      $("test").addEventListener("click", () => test());
+      $("test-device").addEventListener("click", async () => {
+        const current = await (await worker()).pushManager.getSubscription();
+        if (!current) return say("Notices aren't on for this device.", true);
+        test({ only: "push", device: current.endpoint });
+      });
+
+      // No server, no push service: the page shows one itself. If this one
+      // doesn't appear either, the browser or the computer is hiding them.
+      $("test-local").addEventListener("click", async () => {
+        $("report").textContent = "";
+        try {
+          await (await worker()).showNotification("Local test", { body: "Shown by this page, without the server.", tag: `local-${Date.now()}`, icon: "/hosts/icon-192.png" });
+          say(
+            "Shown. If it didn't appear, notifications are being hidden on this device: check the system's notification settings for this browser (on a Mac: System Settings → Notifications → Google Chrome), and Do Not Disturb or Focus."
+          );
+        } catch (err) {
+          say(err.message || "The browser wouldn't show it.", true);
         }
       });
 

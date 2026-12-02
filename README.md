@@ -202,6 +202,8 @@ The push services only take notices signed with a key pair, so the site makes it
 
 A device whose browser has dropped its subscription is forgotten the next time a notice is sent.
 
+If a device gets nothing, the tests on `/hosts/` narrow it down. **This device** pushes to that device alone (or `/api/notify-test?key=…&only=push&device=<endpoint>`; `&only=telegram` tests Telegram alone). **This device, without the server** has the page show one itself: if that doesn't appear either, the browser or the computer is hiding notifications (on a Mac: System Settings → Notifications → the browser, and Focus). In Chrome, `chrome://gcm-internals` (press Start Recording, then test) shows whether a push arrived and whether it could be read.
+
 ### Being told about something else
 
 `functions/_notify.js` knows nothing about RSVPs. From any function:
