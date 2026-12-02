@@ -383,7 +383,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
   /* Its own small layer, so Safari keeps drawing its text while it moves. */
   will-change: translate;
   color: var(--ink);
-  cursor: pointer;
+  /* Any card pops up when tapped, but only your own looks like it does
+     something (it can be dragged; see .timecard.mine). */
 }
 
 /* Set outright, not through a variable: Safari doesn't always notice a
