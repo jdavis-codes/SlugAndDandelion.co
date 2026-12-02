@@ -1,6 +1,6 @@
 {
-  "name": "Host notices",
-  "short_name": "Host notices",
+  "name": "Slug Central",
+  "short_name": "Slug Central",
   "start_url": "/hosts/",
   "scope": "/hosts/",
   "display": "standalone",

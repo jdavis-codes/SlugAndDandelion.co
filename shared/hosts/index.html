@@ -8,7 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <title>Host notices</title>
+    <title>Slug Central</title>
     <link rel="manifest" href="app.webmanifest">
     <link rel="icon" href="icon-192.png">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -24,7 +24,7 @@
         h1 { margin: 0 0 4px; font-size: 1.4rem; }
         h2 { margin: 0 0 8px; font-size: 1rem; }
         p { margin: 0 0 10px; }
-        .lede, .note { color: var(--soft); }
+        .note { color: var(--soft); }
         .note { font-size: 0.875rem; }
         section { margin-top: 16px; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
         [hidden] { display: none !important; }
@@ -81,10 +81,9 @@
 <body>
     <main>
         <div class="top">
-            <h1>Host notices</h1>
+            <h1>Slug Central</h1>
             <button id="open-settings" class="icon" hidden aria-label="Settings" aria-controls="controls" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
         </div>
-        <p class="lede">Get a notification on this device when something happens on the site, such as a new RSVP.</p>
 
         <!-- In a browser tab: how to install it, for the browser in use. -->
         <section id="get-app" hidden>
@@ -141,16 +140,16 @@
         const edge = /Edg\//.test(ua);
         const chromium = /Chrome|CriOS|Edg\//.test(ua);
         const safari = /Safari/.test(ua) && !chromium && !firefox;
-        const open = "Open <b>Host notices</b> from there and turn notices on.";
+        const open = "Open <b>Slug Central</b> from there and turn notices on.";
 
         // Steps for when the browser won't offer it itself.
         let steps;
-        if (ios) steps = ["Open this page in Safari, and tap the <b>Share</b> button.", "Choose <b>Add to Home Screen</b>.", "Open <b>Host notices</b> from the Home Screen and turn notices on."];
+        if (ios) steps = ["Open this page in Safari, and tap the <b>Share</b> button.", "Choose <b>Add to Home Screen</b>.", "Open <b>Slug Central</b> from the Home Screen and turn notices on."];
         else if (android && firefox) steps = ["Open the <b>⋮</b> menu.", "Choose <b>Install</b> (or <b>Add to Home screen</b>).", open.replace("there", "the home screen")];
         else if (android) steps = ["Open the browser's <b>⋮</b> menu.", "Choose <b>Install app</b> (or <b>Add to Home screen</b>, then <b>Install</b>).", open.replace("there", "the home screen")];
-        else if (safari) steps = ["In Safari, choose <b>File → Add to Dock</b>.", "Open <b>Host notices</b> from the Dock and turn notices on."];
+        else if (safari) steps = ["In Safari, choose <b>File → Add to Dock</b>.", "Open <b>Slug Central</b> from the Dock and turn notices on."];
         else if (edge) steps = ["Open the <b>…</b> menu.", "Choose <b>Apps → Install this site as an app</b>.", open.replace("there", "your apps")];
-        else if (chromium) steps = ["Click the install icon at the right of the address bar, or open the <b>⋮</b> menu and choose <b>Cast, save and share → Install page as app</b>.", "If it says <b>Open in Host notices</b>, it is already installed: open it.", open.replace("there", "your apps")];
+        else if (chromium) steps = ["Click the install icon at the right of the address bar, or open the <b>⋮</b> menu and choose <b>Cast, save and share → Install page as app</b>.", "If it says <b>Open in Slug Central</b>, it is already installed: open it.", open.replace("there", "your apps")];
         else if (firefox) steps = ["Firefox on a computer can't install apps. Open this page in Chrome, Edge or Safari instead."];
         else steps = ["Use your browser's menu to install this page or add it to your home screen.", open.replace("there", "your apps")];
         $("steps").innerHTML = steps.map((s) => `<li>${s}</li>`).join("");
