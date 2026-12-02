@@ -185,7 +185,7 @@ There are two channels. Each is off until it is set up, and a notice goes out on
 
 Telegram's variables go on the Cloudflare Pages project (Settings → Variables and Secrets). They only reach deployments built after they were added, and Production and Preview each have their own.
 
-**`/hosts/`** (unlinked; it asks for the `ADMIN_KEY` secret) is where a host turns notices on for a device. The key, the device's name and the notices switch are in a settings panel behind the gear (it opens by itself until a working key is in). Once the key is in, the app also shows the headcount and every RSVP of the current party, newest first, with messages and contact details; it reloads when opened, when you come back to it, and when a notice arrives, and tapping an RSVP notice opens it. `/api/notify-test?key=YOUR_ADMIN_KEY` sends a test on every channel and shows which are set up and what each answered.
+**`/hosts/`** (unlinked; it asks for the `ADMIN_KEY` secret), installed as the **Slug Central** app, is where a host turns notices on for a device. The key, the device's name and the notices switch are in a settings panel behind the gear (it opens by itself until a working key is in). Once the key is in, the app also shows the headcount and every RSVP of the current party, newest first, with messages and contact details; it reloads when opened, when you come back to it, and when a notice arrives, and tapping an RSVP notice opens it. `/api/notify-test?key=YOUR_ADMIN_KEY` sends a test on every channel and shows which are set up and what each answered.
 
 ### Telegram
 
@@ -203,6 +203,18 @@ The push services only take notices signed with a key pair, so the site makes it
 A device whose browser has dropped its subscription is forgotten the next time a notice is sent. The app's icon is the S&D logo debossed into the card paper (`shared/hosts/icon-*.png`, `apple-touch-icon.png`; `badge-96.png` is the white silhouette Android shows in the status bar).
 
 If a device gets nothing, check that the system allows the browser's notifications (on a Mac: System Settings → Notifications → the browser, and Focus). In Chrome, `chrome://gcm-internals` (press Start Recording, then send a test) shows whether a push arrived and whether it could be read.
+
+### Sluggy
+
+Sluggy, the slug from the first office party, crawls along the bottom of Slug Central; tap him and he stops to type out a fact (`shared/hosts/sluggy.js`). His facts are the D1 table `sluggy_facts`, made with the first party's paper facts the first time it is needed, and they carry over from month to month. Edit them in the Cloudflare dashboard (D1 → your database → `sluggy_facts`), or in its console:
+
+```sql
+insert into sluggy_facts (fact) values ('Slugs have four noses.');
+update sluggy_facts set fact = 'Something new.' where id = 3;
+delete from sluggy_facts where id = 3;
+```
+
+The app picks up changes the next time it opens or comes back to the front, with no deploy. An empty table leaves him with nothing to say.
 
 ### Being told about something else
 

@@ -495,8 +495,11 @@
   const smallHeight = () => svh.offsetHeight || window.innerHeight;
 
   // Room beside the page for the boxes to sit in the bottom corners: wide
-  // screens, and phones turned sideways.
-  const sideBySide = () => window.innerWidth >= 760 || window.innerWidth > window.innerHeight * 1.25;
+  // screens, and phones turned sideways. From 600px the crayon box fits
+  // between the rack's cards and the screen's edge at its smallest (200px),
+  // so a half-width desktop window gets the desktop layout too.
+  const DESKTOP = 600;
+  const sideBySide = () => window.innerWidth >= DESKTOP || window.innerWidth > window.innerHeight * 1.25;
 
   // The box's size for this screen, and where things sit inside it.
   function layout() {
@@ -945,7 +948,7 @@
     // On upright phones it is smaller beside the crayons once out, but its
     // usual size put away, so it peeks out as it always did.
     const big = sideBySide()
-      ? Math.max(1, l.width / 362) * (window.innerWidth >= 760 ? 1.3 : 1)
+      ? Math.max(1, l.width / 362) * (window.innerWidth >= DESKTOP ? 1.3 : 1)
       : 1 + (0.8 - 1) * ease(0, 0.4);
     const S = { ...SPONGE, width: SPONGE.width * big, height: SPONGE.height * big, depth: SPONGE.depth * big };
     const rise = ease(0, 0.4);
