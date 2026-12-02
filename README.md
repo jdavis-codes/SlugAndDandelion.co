@@ -200,7 +200,7 @@ On each device, open `/hosts/` and install it as an app: the page shows how for 
 
 The push services only take notices signed with a key pair, so the site makes its own the first time it is needed and keeps it in the `push_keys` table. Emptying that table signs every device off.
 
-A device whose browser has dropped its subscription is forgotten the next time a notice is sent.
+A device whose browser has dropped its subscription is forgotten the next time a notice is sent. The app's icon is the S&D logo debossed into the card paper (`shared/hosts/icon-*.png`, `apple-touch-icon.png`; `badge-96.png` is the white silhouette Android shows in the status bar).
 
 If a device gets nothing, check that the system allows the browser's notifications (on a Mac: System Settings → Notifications → the browser, and Focus). In Chrome, `chrome://gcm-internals` (press Start Recording, then send a test) shows whether a push arrived and whether it could be read.
 
