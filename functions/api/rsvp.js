@@ -3,14 +3,14 @@
 //   GET  /api/rsvp?key=...    → every column (email, phone, etc.), if key matches the ADMIN_KEY secret
 //   POST /api/rsvp            → add an RSVP; it lands in a random free pocket.
 //                               Returns its id, pocket and a private edit key,
-//                               and messages the hosts (see ../_notify.js).
+//                               and tells the hosts (see ../_rsvp_notices.js).
 //   PATCH /api/rsvp           → change your own card  { id, key, slot?, doodle? }
 //                               slot moves it; doodle is its crayon scribble.
 // Needs a D1 database bound to the Pages project as `DB`.
 
 import { PARTY } from "../_party.js";
 import { logEvent } from "../_history.js";
-import { sendPending } from "../_notify.js";
+import { sendPendingRsvps } from "../_rsvp_notices.js";
 
 // Optional text fields: column name → max length. Add one here and it is
 // accepted by POST and added to the table automatically on the next request.
@@ -46,7 +46,7 @@ async function migrate(d1) {
   const { results } = await d1.prepare("pragma table_info(rsvps)").all();
   const existing = new Set(results.map((c) => c.name));
   // slot: which rack pocket the card sits in. edit_key: lets its owner move it.
-  // notified_at: when the hosts were messaged about it (see ../_notify.js).
+  // notified_at: when the hosts were messaged about it (see ../_rsvp_notices.js).
   const columns = { ...Object.fromEntries(Object.keys(TEXT_FIELDS).map((c) => [c, "text"])), slot: "integer", edit_key: "text", doodle: "text", notified_at: "text", notify_claim: "integer" };
   for (const [column, type] of Object.entries(columns)) {
     if (!existing.has(column)) await d1.prepare(`alter table rsvps add column ${column} ${type}`).run();
@@ -145,7 +145,7 @@ export async function onRequestPost({ env, request, waitUntil }) {
         .prepare(`insert into rsvps (${columns.join(", ")}, slot, edit_key) values (${columns.map(() => "?").join(", ")}, ?, ?) returning id`)
         .bind(...values, slot, key)
         .first();
-      // The message goes out after the reply, so filing never waits on it.
+      // The notice goes out after the reply, so filing never waits on it.
       waitUntil(tellHosts(env, d1));
       return json({ ok: true, id: row.id, slot, key }, 201);
     } catch (err) {
@@ -155,12 +155,12 @@ export async function onRequestPost({ env, request, waitUntil }) {
   return json({ error: "The rack is busy. Try again?" }, 503);
 }
 
-// Messages the hosts about this RSVP, and any earlier one that never went out.
+// Tells the hosts about this RSVP, and any earlier one that never went out.
 async function tellHosts(env, d1) {
   try {
-    await sendPending(env, d1, PARTY);
+    await sendPendingRsvps(env, d1, PARTY);
   } catch (err) {
-    console.error("RSVP message failed", String(err?.message));
+    console.error("RSVP notice failed", String(err?.message));
   }
 }
 

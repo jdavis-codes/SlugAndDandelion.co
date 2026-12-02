@@ -13,6 +13,9 @@ archive/
   archive_assets/               ← thumbnails + guestbook PDFs
   2026-03-Slug-&-Dandelion-Enterprises/   ← past sites
     data/                       ← exported JSON from Supabase
+functions/                      ← the API (Cloudflare Pages Functions); carries over every month
+shared/                         ← pages that are the same every month, copied into dist/
+  hosts/                        ← the hosts' notices page (/hosts/)
 supabase/
   schema.sql
   archive_month.sh              ← export + wipe script
@@ -155,15 +158,7 @@ One-time setup in the Cloudflare dashboard:
 2. **Pages project → Settings → Bindings → Add → D1 database**, variable name `DB`, for both Production and Preview. Redeploy.
 3. Optional: add a secret `ADMIN_KEY` to read the hosts-only columns (email, phone, fav color, birthday, message to the host) at `/api/rsvp?key=YOUR_KEY`.
 
-4. Optional: to get a Telegram message when someone RSVPs (`functions/_notify.js`):
-   1. In Telegram, message **@BotFather**, send `/newbot` and follow the prompts. It gives you a token.
-   2. Open your new bot and press **Start** (a bot can only message people who have started it).
-   3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and copy the number at `message.chat.id`.
-   4. Add `TELEGRAM_BOT_TOKEN` (as a secret) and `TELEGRAM_CHAT_ID` to the Pages project, then redeploy. Several chat ids can be comma separated (each person presses Start first); a group's id works too, once the bot is added to the group.
-
-   Each RSVP records when its message went out (`notified_at`). One that hasn't had a message, because Telegram refused it or the variables weren't set yet, is sent along with the next RSVP, oldest first, ten at a time. To check the setup, open `/api/notify-test?key=YOUR_ADMIN_KEY`: it sends a test message, shows which variables are set and what Telegram answered, and sends the next ten waiting RSVPs (reload until `pending` is 0). Variables only reach deployments built after they were added, and Production and Preview each have their own.
-
-   The message has the name, plus-ones, position and department, both messages, contact details and the new headcount.
+4. Optional: notices on your phone when someone RSVPs. See [Host notices](#host-notices) below.
 
 Archived sites have no database: when one that used Supabase is moved to `archive/`, export its tables to `data/*.json` (public — leave out contact details and private notes) and have its JS fall back to those files, as `archive/2026-08-SPORTS/js/rsvp.js` does.
 
@@ -174,6 +169,62 @@ Local dev with the API:
 ```bash
 bash build.sh && npx wrangler pages dev dist --d1 DB
 ```
+
+---
+
+## Host notices
+
+The site can tell the hosts' phones when something happens on it. None of this belongs to a month: the code is in `functions/` and `shared/`, Telegram's variables stay on the Pages project, and signed-up devices stay in the database, so **a new month needs no setup**.
+
+There are two channels. Each is off until it is set up, and a notice goes out on every one that is on.
+
+| Channel | What you get | Set up |
+|---|---|---|
+| Telegram (`functions/_telegram.js`) | A bot messages a chat or a group | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
+| Web push (`functions/_webpush.js`) | A notification on each signed-up device, sent by the site itself | Nothing: sign up devices on `/hosts/` |
+
+Telegram's variables go on the Cloudflare Pages project (Settings → Variables and Secrets). They only reach deployments built after they were added, and Production and Preview each have their own.
+
+**`/hosts/`** (unlinked; it asks for the `ADMIN_KEY` secret) is where a host turns notices on for a device. `/api/notify-test?key=YOUR_ADMIN_KEY` sends a test on every channel and shows which are set up and what each answered.
+
+### Telegram
+
+1. In Telegram, message **@BotFather**, send `/newbot` and follow the prompts. It gives you a token.
+2. Open your new bot and press **Start** (a bot can only message people who have started it), or add it to a group.
+3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and copy the number at `chat.id` (a group's starts with a minus).
+4. Add `TELEGRAM_BOT_TOKEN` (as a secret) and `TELEGRAM_CHAT_ID`, then redeploy. Several chat ids can be comma separated.
+
+### Web push
+
+On each device, open `/hosts/` and install it as an app: the page shows how for the browser you're in, with an **Install** button where the browser offers one (Chrome, Edge, Samsung Internet). Open the installed app, enter the hosts' key and press **Turn on notices**. In a browser tab the page shows only the install steps; the controls are in the app. (On an iPhone or iPad this is required anyway: Apple only allows notifications from sites added to the Home Screen.)
+
+The push services only take notices signed with a key pair, so the site makes its own the first time it is needed and keeps it in the `push_keys` table. Emptying that table signs every device off.
+
+A device whose browser has dropped its subscription is forgotten the next time a notice is sent. The app's icon is the S&D logo debossed into the card paper (`shared/hosts/icon-*.png`, `apple-touch-icon.png`; `badge-96.png` is the white silhouette Android shows in the status bar).
+
+If a device gets nothing, check that the system allows the browser's notifications (on a Mac: System Settings → Notifications → the browser, and Focus). In Chrome, `chrome://gcm-internals` (press Start Recording, then send a test) shows whether a push arrived and whether it could be read.
+
+### Being told about something else
+
+`functions/_notify.js` knows nothing about RSVPs. From any function:
+
+```js
+import { notifyHosts } from "../_notify.js";
+
+await notifyHosts(env, env.DB, { title: "New guestbook entry", body: "…", url: "/" });
+```
+
+`url` is where a tapped notification goes. It returns what each channel answered and never throws; call it inside `waitUntil(...)` so the visitor's reply doesn't wait on it.
+
+What an RSVP notice says is `describe()` in `functions/_rsvp_notices.js`: name, plus-ones, position and department, both messages, contact details and the new headcount. Change it there if next month's form has different fields.
+
+### RSVPs that were missed
+
+Each RSVP records when its notice went out (`notified_at`). One that hasn't had one, because nothing got through or no channel was set up yet, is sent along with the next RSVP, oldest first, ten at a time; the test at `/api/notify-test` sends the next ten too (again until `pending` is 0). This is per party, so a new month starts with nothing waiting.
+
+To add a channel, write its send function (returning `[{ to, ok, status, detail }]`, never throwing) and add it to `notifyHosts`.
+
+---
 
 ### Paper and wall textures (2026-12)
 
