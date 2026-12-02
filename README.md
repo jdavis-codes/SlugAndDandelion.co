@@ -185,7 +185,7 @@ There are two channels. Each is off until it is set up, and a notice goes out on
 
 Telegram's variables go on the Cloudflare Pages project (Settings → Variables and Secrets). They only reach deployments built after they were added, and Production and Preview each have their own.
 
-**`/hosts/`** (unlinked; it asks for the `ADMIN_KEY` secret) is where a host turns notices on for a device. Once the key is in, the app also shows the headcount and every RSVP of the current party, newest first, with messages and contact details; it reloads when opened, when you come back to it, and when a notice arrives, and tapping an RSVP notice opens it. `/api/notify-test?key=YOUR_ADMIN_KEY` sends a test on every channel and shows which are set up and what each answered.
+**`/hosts/`** (unlinked; it asks for the `ADMIN_KEY` secret) is where a host turns notices on for a device. The key, the device's name and the notices switch are in a settings panel behind the gear (it opens by itself until a working key is in). Once the key is in, the app also shows the headcount and every RSVP of the current party, newest first, with messages and contact details; it reloads when opened, when you come back to it, and when a notice arrives, and tapping an RSVP notice opens it. `/api/notify-test?key=YOUR_ADMIN_KEY` sends a test on every channel and shows which are set up and what each answered.
 
 ### Telegram
 
