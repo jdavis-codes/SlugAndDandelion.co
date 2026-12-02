@@ -223,12 +223,17 @@ The app picks up changes the next time it opens or comes back to the front, with
 ```js
 import { notifyHosts } from "../_notify.js";
 
-await notifyHosts(env, env.DB, { title: "New guestbook entry", body: "…", url: "/" });
+await notifyHosts(env, env.DB, {
+  title: "New guestbook entry from Pat",   // first line: all a locked phone shows
+  body: "…",                               // optional plain line(s) under it
+  fields: [["Email", email], ["Note", note]], // optional; Telegram bolds the labels, empty ones are skipped
+  url: "/",
+});
 ```
 
 `url` is where a tapped notification goes. It returns what each channel answered and never throws; call it inside `waitUntil(...)` so the visitor's reply doesn't wait on it.
 
-What an RSVP notice says is `describe()` in `functions/_rsvp_notices.js`: name, plus-ones, position and department, both messages, contact details and the new headcount. Change it there if next month's form has different fields.
+What an RSVP notice says is `describe()` in `functions/_rsvp_notices.js`: the name with plus-ones and the new headcount on the first line (so they show on a locked phone), position and department under it, then guests, both messages and contact details. Change it there if next month's form has different fields.
 
 ### RSVPs that were missed
 
