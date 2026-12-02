@@ -16,7 +16,7 @@ self.addEventListener("push", (event) => {
       body: notice.body || "",
       tag: notice.tag,
       icon: "/hosts/icon-192.png",
-      badge: "/hosts/icon-192.png",
+      badge: "/hosts/badge-96.png", // (Android shows only its shape, in white)
       data: { url: notice.url || "/" },
     })
   );
