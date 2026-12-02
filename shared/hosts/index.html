@@ -29,7 +29,7 @@
         section { margin-top: 16px; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
         [hidden] { display: none !important; }
         label { display: block; margin-bottom: 10px; font-size: 0.875rem; color: var(--soft); }
-        input { display: block; width: 100%; margin-top: 4px; padding: 10px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+        input, textarea { display: block; width: 100%; margin-top: 4px; padding: 10px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
         button { padding: 10px 14px; font: inherit; font-weight: 600; color: var(--bg); background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
         button.quiet { color: var(--ink); background: transparent; border: 1px solid var(--line); }
         button:disabled { opacity: 0.5; cursor: default; }
@@ -74,6 +74,15 @@
         body.settings-open #backdrop { opacity: 1; pointer-events: auto; }
         .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
         .panel-head h2 { margin: 0; font-size: 1.15rem; }
+        textarea { resize: vertical; min-height: 7.5em; }
+        #email .row { margin-top: 4px; }
+        #email-status { margin: 12px 0 0; }
+        #email-status:empty { display: none; }
+        #email-status.bad { color: var(--bad); }
+        #email details { margin-top: 14px; font-size: 0.875rem; }
+        #email summary { cursor: pointer; color: var(--soft); }
+        #email-sent { margin: 8px 0 0; padding-left: 18px; }
+        #email-sent li + li { margin-top: 4px; }
         #controls h3 { margin: 20px 0 8px; font-size: 0.875rem; font-weight: 600; color: var(--soft); }
         @media (prefers-reduced-motion: reduce) { #controls, #backdrop { transition: none; } }
 
@@ -124,6 +133,19 @@
         <section id="list" hidden>
             <h2>RSVPs</h2>
             <ul id="rsvps"></ul>
+        </section>
+        <section id="email" hidden>
+            <h2>Email everyone</h2>
+            <p class="note" id="email-who"></p>
+            <label>Subject<input type="text" id="email-subject" maxlength="150" autocomplete="off"></label>
+            <label>Message<textarea id="email-message" maxlength="5000" rows="6"></textarea></label>
+            <label>Send tests to<input type="email" id="email-test-to" autocomplete="email" placeholder="you@example.com"></label>
+            <div class="row">
+                <button id="email-send" disabled>Send to everyone</button>
+                <button id="email-test" class="quiet" disabled>Send me a test</button>
+            </div>
+            <p id="email-status" role="status" aria-live="polite"></p>
+            <details id="email-history" hidden><summary></summary><ul id="email-sent"></ul></details>
         </section>
 
     </main>
@@ -319,7 +341,7 @@
 
       // Without a working key there is nothing to show: the settings open to ask for one.
       function showGuests(on) {
-        $("summary").hidden = $("list").hidden = !on;
+        $("summary").hidden = $("list").hidden = $("email").hidden = !on;
         if (!on) settings(true);
       }
 
@@ -373,7 +395,67 @@
           list.append(li);
         }
         showGuests(true);
+        loadEmail();
       }
+
+      // ── Email everyone (/api/blast) ──────────────────────────────────────
+      let emailInfo = null;
+      const sayEmail = (text, bad = false) => { $("email-status").textContent = text; $("email-status").classList.toggle("bad", bad); };
+      $("email-test-to").value = remembered("hosts-test-email");
+      $("email-test-to").addEventListener("change", () => remember("hosts-test-email", $("email-test-to").value.trim()));
+
+      async function loadEmail() {
+        try {
+          const resp = await fetch(`/api/blast?key=${encodeURIComponent($("key").value.trim())}`, { cache: "no-store" });
+          if (!resp.ok) return;
+          emailInfo = await resp.json();
+        } catch {
+          return;
+        }
+        const n = emailInfo.recipients;
+        $("email-who").textContent = !emailInfo.ready
+          ? `Email isn't set up yet: add ${emailInfo.missing.join(" and ")} to the site (see the README).`
+          : n ? `Goes to the ${plural(n, "guest", "guests")} who gave an email, one email each, from ${emailInfo.from}.` : "Nobody who RSVP'd has given an email yet.";
+        $("email-send").textContent = n ? `Send to ${plural(n, "guest", "guests")}` : "Send to everyone";
+        $("email-send").disabled = !emailInfo.ready || !n;
+        $("email-test").disabled = !emailInfo.ready;
+        const sent = $("email-sent");
+        sent.replaceChildren(
+          ...emailInfo.blasts.map((b) => el("li", `${filedAt(b.sent_at)}: “${b.subject}” to ${plural(b.recipients, "guest", "guests")}${b.delivered < b.recipients ? ` (${b.recipients - b.delivered} failed)` : ""}`))
+        );
+        $("email-history").hidden = !emailInfo.blasts.length;
+        $("email-history").querySelector("summary").textContent = `Sent before (${emailInfo.blasts.length})`;
+      }
+
+      async function sendBlast(test) {
+        const subject = $("email-subject").value.trim();
+        const message = $("email-message").value.trim();
+        const testTo = $("email-test-to").value.trim();
+        if (!subject || !message) return sayEmail("Write a subject and a message first.", true);
+        if (test && !testTo) return sayEmail("Put your address in “Send tests to” first.", true);
+        if (!test && !confirm(`Email “${subject}” to ${plural(emailInfo.recipients, "guest", "guests")}?`)) return;
+        $("email-send").disabled = $("email-test").disabled = true;
+        sayEmail(test ? "Sending a test…" : "Sending…");
+        try {
+          const resp = await fetch("/api/blast", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ key: $("key").value.trim(), subject, message, ...(test ? { test_to: testTo } : {}) }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (data.error) sayEmail(data.error, true);
+          else if (test) sayEmail(data.sent ? `Test sent to ${testTo}.` : `The test didn't send: ${data.results?.[0]?.detail || "no reason given"}`, !data.sent);
+          else if (!data.failed) {
+            sayEmail(`Sent to ${plural(data.sent, "guest", "guests")}.`);
+            $("email-subject").value = $("email-message").value = "";
+          } else sayEmail(`Sent to ${data.sent}; ${data.failed} failed: ${data.results.find((r) => !r.ok)?.detail || ""}`, true);
+        } catch (err) {
+          sayEmail(err.message || "That didn't work.", true);
+        }
+        loadEmail();
+      }
+      $("email-send").addEventListener("click", () => sendBlast(false));
+      $("email-test").addEventListener("click", () => sendBlast(true));
 
       // Kept fresh: on opening, on coming back to the app, and when a notice arrives.
       document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && loadGuests());
