@@ -770,6 +770,12 @@
     await raiseRack(animate);
   }
 
+  // "1 guest", "2 guests".
+  const guestsWord = form.querySelector(".guests-word");
+  const sayGuests = () => (guestsWord.textContent = fields.guests.value === "1" ? "guest" : "guests");
+  fields.guests.addEventListener("change", sayGuests);
+  form.addEventListener("reset", () => setTimeout(sayGuests));
+
   fields.name.addEventListener("input", () => {
     signatureEl.textContent = fields.name.value;
   });
@@ -796,7 +802,7 @@
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name,
-          guests: fields.plus_one.checked ? 1 : 0,
+          guests: Number(fields.guests.value) || 0,
           position: fields.position.value,
           dept: fields.dept.value,
           fav_color: fields.fav_color.value,
