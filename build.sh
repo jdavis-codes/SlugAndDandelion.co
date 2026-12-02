@@ -22,6 +22,12 @@ CONFIG_CONTENT="window.SD_CONFIG = {
 rm -rf dist
 mkdir -p dist
 
+# What is the same every month goes in first (the hosts' notices page,
+# /hosts/), so a file the month has under the same name replaces it.
+if [ -d shared ]; then
+  cp -R shared/. dist/
+fi
+
 # Copy current month's site to root of dist/
 cp -r "${CURRENT_MONTH}/." dist/
 

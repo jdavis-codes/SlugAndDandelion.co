@@ -1,0 +1,28 @@
+// The hosts' service worker: shows the notices the site pushes (see
+// functions/_webpush.js). It only covers /hosts/, and does nothing else.
+
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener("push", (event) => {
+  let notice = {};
+  try {
+    notice = event.data.json();
+  } catch {
+    notice = { title: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(notice.title || "Something happened on the site", {
+      body: notice.body || "",
+      tag: notice.tag,
+      icon: "/hosts/icon-192.png",
+      badge: "/hosts/icon-192.png",
+      data: { url: notice.url || "/" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow(new URL(event.notification.data?.url || "/", self.location.origin).href));
+});

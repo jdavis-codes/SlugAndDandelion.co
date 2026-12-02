@@ -1,13 +1,15 @@
-// Hosts only: checks the RSVP notice without filing an RSVP.
-//   GET /api/notify-test?key=ADMIN_KEY  → sends a test message to each chat and
-//                                         reports which variables are set and
-//                                         what Telegram answered. If it got
-//                                         through, also sends the next batch of
-//                                         RSVPs still waiting for their message
-//                                         (reload until pending is 0).
+// Hosts only: checks the notices without filing an RSVP.
+//   GET /api/notify-test?key=ADMIN_KEY  → sends a test on every channel and
+//                                         reports which are set up and what
+//                                         each answered. If it reached anyone,
+//                                         also sends the next batch of RSVPs
+//                                         still waiting for their notice
+//                                         (again until pending is 0).
 
 import { PARTY } from "../_party.js";
-import { sendPending, sendTelegram } from "../_notify.js";
+import { notifyHosts } from "../_notify.js";
+import { sendPendingRsvps } from "../_rsvp_notices.js";
+import { pushReady } from "../_webpush.js";
 import { db } from "./rsvp.js";
 
 export async function onRequestGet({ env, request }) {
@@ -15,14 +17,13 @@ export async function onRequestGet({ env, request }) {
   const admin = Boolean(env.ADMIN_KEY) && key === env.ADMIN_KEY;
   let body = { error: env.ADMIN_KEY ? "Wrong key." : "ADMIN_KEY is not set on this deployment." };
   if (admin) {
-    const results = await sendTelegram(env, "Test from the RSVP notifier. It works.");
-    body = {
-      TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN ? "set" : "missing",
-      TELEGRAM_CHAT_ID: env.TELEGRAM_CHAT_ID ? "set" : "missing",
-      results,
-    };
     const d1 = await db(env);
-    if (d1) body.rsvps = await sendPending(results.some((r) => r.ok) ? env : {}, d1, PARTY);
+    const test = await notifyHosts(env, d1, { title: "Test notice", body: "It works.", url: "/hosts/", tag: "test" });
+    body = {
+      telegram: { TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN ? "set" : "missing", TELEGRAM_CHAT_ID: env.TELEGRAM_CHAT_ID ? "set" : "missing", results: test.telegram },
+      push: { VAPID_PUBLIC_KEY: env.VAPID_PUBLIC_KEY ? "set" : "missing", VAPID_PRIVATE_KEY: env.VAPID_PRIVATE_KEY ? "set" : "missing", ready: pushReady(env), results: test.push },
+    };
+    if (d1) body.rsvps = test.delivered ? await sendPendingRsvps(env, d1, PARTY) : { sent: 0, pending: "not checked: the test reached nobody" };
   }
   return new Response(JSON.stringify(body, null, 2), {
     status: admin ? 200 : 403,

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<!-- The hosts' page: turns on notices for this device and tests them. Not
+     linked from the site, and nothing here works without the ADMIN_KEY secret.
+     It lives in shared/, so it is the same every month. -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Host notices</title>
+    <link rel="manifest" href="app.webmanifest">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <meta name="theme-color" content="#f4f2ec">
+    <style>
+        :root { --bg: #f4f2ec; --panel: #fff; --ink: #1b1d2a; --soft: #5b6068; --line: #d9d5ca; --accent: #2f4a3a; --bad: #9c1f1f; color-scheme: light dark; }
+        @media (prefers-color-scheme: dark) {
+            :root { --bg: #17191c; --panel: #212428; --ink: #ecebe6; --soft: #a3a7ad; --line: #363a40; --accent: #8fc3a3; --bad: #ff8f8f; }
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+        main { max-width: 440px; margin: 0 auto; }
+        h1 { margin: 0 0 4px; font-size: 1.4rem; }
+        h2 { margin: 0 0 8px; font-size: 1rem; }
+        p { margin: 0 0 10px; }
+        .lede, .note { color: var(--soft); }
+        .note { font-size: 0.875rem; }
+        section { margin-top: 16px; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+        section[hidden] { display: none; }
+        label { display: block; margin-bottom: 10px; font-size: 0.875rem; color: var(--soft); }
+        input { display: block; width: 100%; margin-top: 4px; padding: 10px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+        button { padding: 10px 14px; font: inherit; font-weight: 600; color: var(--bg); background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+        button.quiet { color: var(--ink); background: transparent; border: 1px solid var(--line); }
+        button:disabled { opacity: 0.5; cursor: default; }
+        .row { display: flex; flex-wrap: wrap; gap: 8px; }
+        #status { min-height: 1.45em; margin: 12px 0 0; }
+        #status.bad { color: var(--bad); }
+        pre { margin: 10px 0 0; padding: 10px; overflow-x: auto; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+        pre:empty { display: none; }
+        pre + .note { margin-top: 10px; }
+        ol { margin: 0 0 10px; padding-left: 20px; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Host notices</h1>
+        <p class="lede">Get a notification on this device when something happens on the site, such as a new RSVP.</p>
+
+        <section>
+            <label>Hosts' key<input type="password" id="key" autocomplete="current-password"></label>
+            <label>Name for this device<input type="text" id="label" maxlength="60" autocomplete="off"></label>
+            <div class="row">
+                <button id="on" disabled>Turn on notices here</button>
+                <button id="off" class="quiet" hidden>Turn off</button>
+                <button id="test" class="quiet">Send a test</button>
+            </div>
+            <p id="status" role="status" aria-live="polite"></p>
+            <pre id="report"></pre>
+        </section>
+
+        <section id="install" hidden>
+            <h2>On an iPhone or iPad, add this page to the Home Screen first</h2>
+            <ol>
+                <li>Tap the Share button in Safari.</li>
+                <li>Choose <b>Add to Home Screen</b>.</li>
+                <li>Open <b>Host notices</b> from the Home Screen and turn notices on there.</li>
+            </ol>
+            <p class="note">Apple only allows notifications from sites saved this way.</p>
+        </section>
+
+        <section id="setup" hidden>
+            <h2>Web push is not set up on the site yet</h2>
+            <p>It needs a key pair, made once. Make one here, then add both values to the Cloudflare Pages project (Settings → Variables and Secrets, for Production and Preview) and redeploy.</p>
+            <button id="make">Make a key pair</button>
+            <pre id="keys"></pre>
+            <p class="note">The keys are made in this browser and sent nowhere. The private one is a secret: add it as one, and don't keep a copy.</p>
+        </section>
+    </main>
+
+    <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      const unb64u = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      const remembered = (name) => { try { return localStorage.getItem(name) || ""; } catch { return ""; } };
+      const remember = (name, value) => { try { localStorage.setItem(name, value); } catch {} };
+
+      const say = (text, bad = false) => { $("status").textContent = text; $("status").classList.toggle("bad", bad); };
+      const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+      const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      let publicKey = null;
+
+      $("key").value = remembered("hosts-key");
+      $("label").value = remembered("hosts-device") || (navigator.userAgent.match(/iPhone|iPad|Android|Macintosh|Windows|Linux/) || ["This device"])[0].replace("Macintosh", "Mac");
+      $("key").addEventListener("change", () => remember("hosts-key", $("key").value.trim()));
+      $("label").addEventListener("change", () => remember("hosts-device", $("label").value.trim()));
+
+      const worker = () => navigator.serviceWorker.register("sw.js", { scope: "/hosts/" }).then(() => navigator.serviceWorker.ready);
+
+      async function api(method, body) {
+        const resp = await fetch("/api/push", {
+          method,
+          cache: "no-store",
+          headers: body && { "content-type": "application/json" },
+          body: body && JSON.stringify({ key: $("key").value.trim(), ...body }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.error || `The site answered ${resp.status}.`);
+        return data;
+      }
+
+      // What this device can do, and whether it is already signed up.
+      async function refresh() {
+        try {
+          publicKey = (await api("GET")).publicKey;
+        } catch (err) {
+          return say(err.message, true);
+        }
+        $("setup").hidden = Boolean(publicKey);
+        $("install").hidden = supported || !apple;
+        if (!publicKey) return say("Web push is not set up on the site yet (see below). Telegram can still be tested.");
+        if (!supported) return say(apple ? "Add this page to the Home Screen to get notices here (see below)." : "This browser can't show notifications.", true);
+        const current = await (await worker()).pushManager.getSubscription();
+        $("on").disabled = false;
+        $("on").textContent = current ? "Sign up again" : "Turn on notices here";
+        $("off").hidden = !current;
+        if (current && !$("status").textContent) say("Notices are on for this device.");
+      }
+
+      $("on").addEventListener("click", async () => {
+        try {
+          if (!$("key").value.trim()) return say("Enter the hosts' key first.", true);
+          // Asked for straight from the tap: browsers refuse it otherwise.
+          if ((await Notification.requestPermission()) !== "granted") return say("Notifications are blocked for this site. Allow them in the browser's settings, then try again.", true);
+          const registration = await worker();
+          const options = { userVisibleOnly: true, applicationServerKey: unb64u(publicKey) };
+          let subscription;
+          try {
+            subscription = await registration.pushManager.subscribe(options);
+          } catch (err) {
+            // Signed up under an older key pair: start over with this one.
+            const stale = await registration.pushManager.getSubscription();
+            if (!stale) throw err;
+            await stale.unsubscribe();
+            subscription = await registration.pushManager.subscribe(options);
+          }
+          await api("POST", { subscription: subscription.toJSON(), label: $("label").value.trim() });
+          say("Notices are on for this device. Send a test to see one.");
+        } catch (err) {
+          say(err.message || "That didn't work.", true);
+        }
+        refresh();
+      });
+
+      $("off").addEventListener("click", async () => {
+        try {
+          const current = await (await worker()).pushManager.getSubscription();
+          if (current) {
+            await api("DELETE", { endpoint: current.endpoint });
+            await current.unsubscribe();
+          }
+          say("Notices are off for this device.");
+        } catch (err) {
+          say(err.message || "That didn't work.", true);
+        }
+        refresh();
+      });
+
+      $("test").addEventListener("click", async () => {
+        say("Sending…");
+        try {
+          const resp = await fetch(`/api/notify-test?key=${encodeURIComponent($("key").value.trim())}`, { cache: "no-store" });
+          const data = await resp.json();
+          if (!resp.ok) return say(data.error || `The site answered ${resp.status}.`, true);
+          const reached = [...data.telegram.results, ...data.push.results].filter((r) => r.ok).length;
+          say(reached ? `Sent. It reached ${reached} ${reached === 1 ? "place" : "places"}.` : "It reached nobody. See the details below.", !reached);
+          $("report").textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          say(err.message || "That didn't work.", true);
+        }
+      });
+
+      $("make").addEventListener("click", async () => {
+        const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+        const pub = b64u(await crypto.subtle.exportKey("raw", pair.publicKey));
+        const priv = (await crypto.subtle.exportKey("jwk", pair.privateKey)).d;
+        $("keys").textContent = `VAPID_PUBLIC_KEY\n${pub}\n\nVAPID_PRIVATE_KEY (secret)\n${priv}`;
+      });
+
+      refresh();
+    })();
+    </script>
+</body>
+</html>
