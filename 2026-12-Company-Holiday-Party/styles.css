@@ -367,7 +367,7 @@ button:disabled { opacity: 0.6; cursor: wait; }
   width: calc(197 * var(--u)); /* tucked 9 in from the pocket's left wall */
   height: calc(210 * var(--u));
   pointer-events: auto;
-  padding: calc(4 * var(--u)) calc(6 * var(--u)) 0;
+  padding: calc(2 * var(--u)) calc(6 * var(--u)) 0;
   background: var(--card) url("assets/paper-card.webp?v=__ASSET_VERSION__") 0 0 / 260px auto;
   border-top: calc(3 * var(--u)) solid #b9382f;
   box-shadow: 0 0 calc(3 * var(--u)) rgba(0, 0, 0, 0.5);
@@ -424,7 +424,7 @@ body.crayon-held .timecard.mine { translate: 0 calc(-136 * var(--u)); }
 .timecard.pre { opacity: 0; }
 
 .timecard-head {
-  height: calc(29 * var(--u));
+  height: calc(31 * var(--u));
   padding-left: calc(64 * var(--u));
   white-space: nowrap;
 }
@@ -436,7 +436,7 @@ body.crayon-held .timecard.mine { translate: 0 calc(-136 * var(--u)); }
 .timecard-stamp {
   position: absolute;
   left: calc(9 * var(--u));
-  top: calc(4 * var(--u));
+  top: calc(2 * var(--u));
   color: #5d3f8f;
   font: calc(8.5 * var(--u)) "OCR A Std", "Courier New", Courier, monospace;
   letter-spacing: 0.04em;
@@ -446,10 +446,22 @@ body.crayon-held .timecard.mine { translate: 0 calc(-136 * var(--u)); }
 }
 
 .timecard-stamp span { display: block; }
-.timecard-stamp span:first-child { line-height: calc(15 * var(--u)); } /* the name's line */
+.timecard-stamp span:first-child { line-height: calc(14 * var(--u)); } /* the name's line */
 .timecard-stamp span:last-child { line-height: calc(10 * var(--u)); } /* the position's line */
-.timecard-name { font-size: calc(12.5 * var(--u)); line-height: calc(15 * var(--u)); }
-.timecard-role { font-size: calc(8.5 * var(--u)); line-height: calc(10 * var(--u)); color: var(--ink-soft); }
+.timecard-name { font-size: calc(12.5 * var(--u)); line-height: calc(14 * var(--u)); }
+/* Small enough that a long position and department fit on two lines in the
+   strip of card that shows above the pocket's lip; past that it is cut short. */
+.timecard-head .timecard-role {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: calc(7 * var(--u));
+  line-height: calc(7.2 * var(--u));
+  color: var(--ink-soft);
+}
 
 .timecard-memo {
   padding: calc(9 * var(--u)) calc(8 * var(--u)) 0;

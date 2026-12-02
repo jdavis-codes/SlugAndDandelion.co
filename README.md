@@ -155,6 +155,16 @@ One-time setup in the Cloudflare dashboard:
 2. **Pages project → Settings → Bindings → Add → D1 database**, variable name `DB`, for both Production and Preview. Redeploy.
 3. Optional: add a secret `ADMIN_KEY` to read the hosts-only columns (email, phone, fav color, birthday, message to the host) at `/api/rsvp?key=YOUR_KEY`.
 
+4. Optional: to get a Telegram message when someone RSVPs (`functions/_notify.js`):
+   1. In Telegram, message **@BotFather**, send `/newbot` and follow the prompts. It gives you a token.
+   2. Open your new bot and press **Start** (a bot can only message people who have started it).
+   3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and copy the number at `message.chat.id`.
+   4. Add `TELEGRAM_BOT_TOKEN` (as a secret) and `TELEGRAM_CHAT_ID` to the Pages project, then redeploy. Several chat ids can be comma separated (each person presses Start first); a group's id works too, once the bot is added to the group.
+
+   Each RSVP records when its message went out (`notified_at`). One that hasn't had a message, because Telegram refused it or the variables weren't set yet, is sent along with the next RSVP, oldest first, ten at a time. To check the setup, open `/api/notify-test?key=YOUR_ADMIN_KEY`: it sends a test message, shows which variables are set and what Telegram answered, and sends the next ten waiting RSVPs (reload until `pending` is 0). Variables only reach deployments built after they were added, and Production and Preview each have their own.
+
+   The message has the name, plus-ones, position and department, both messages, contact details and the new headcount.
+
 Archived sites have no database: when one that used Supabase is moved to `archive/`, export its tables to `data/*.json` (public — leave out contact details and private notes) and have its JS fall back to those files, as `archive/2026-08-SPORTS/js/rsvp.js` does.
 
 The table is created automatically on first request. Every row is tagged with `CURRENT_MONTH` from `build.sh`, so changing that variable gives the new party an empty guest list — no export or wipe step.
