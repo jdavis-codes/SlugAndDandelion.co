@@ -10,7 +10,7 @@
 
 import { PARTY } from "../_party.js";
 import { logEvent } from "../_history.js";
-import { notifyRsvp } from "../_notify.js";
+import { sendPending } from "../_notify.js";
 
 // Optional text fields: column name → max length. Add one here and it is
 // accepted by POST and added to the table automatically on the next request.
@@ -46,7 +46,8 @@ async function migrate(d1) {
   const { results } = await d1.prepare("pragma table_info(rsvps)").all();
   const existing = new Set(results.map((c) => c.name));
   // slot: which rack pocket the card sits in. edit_key: lets its owner move it.
-  const columns = { ...Object.fromEntries(Object.keys(TEXT_FIELDS).map((c) => [c, "text"])), slot: "integer", edit_key: "text", doodle: "text" };
+  // notified_at: when the hosts were messaged about it (see ../_notify.js).
+  const columns = { ...Object.fromEntries(Object.keys(TEXT_FIELDS).map((c) => [c, "text"])), slot: "integer", edit_key: "text", doodle: "text", notified_at: "text", notify_claim: "integer" };
   for (const [column, type] of Object.entries(columns)) {
     if (!existing.has(column)) await d1.prepare(`alter table rsvps add column ${column} ${type}`).run();
   }
@@ -75,7 +76,7 @@ function randomFreeSlot(taken) {
   return Math.max(RACK_POCKETS, ...taken) + 1;
 }
 
-async function db(env) {
+export async function db(env) {
   if (!env.DB) return null;
   ready ??= migrate(env.DB).catch((err) => {
     ready = undefined;
@@ -145,7 +146,7 @@ export async function onRequestPost({ env, request, waitUntil }) {
         .bind(...values, slot, key)
         .first();
       // The message goes out after the reply, so filing never waits on it.
-      waitUntil(tellHosts(env, d1, Object.fromEntries(columns.map((column, i) => [column, values[i]]))));
+      waitUntil(tellHosts(env, d1));
       return json({ ok: true, id: row.id, slot, key }, 201);
     } catch (err) {
       if (!/unique/i.test(String(err?.message))) throw err;
@@ -154,10 +155,10 @@ export async function onRequestPost({ env, request, waitUntil }) {
   return json({ error: "The rack is busy. Try again?" }, 503);
 }
 
-async function tellHosts(env, d1, rsvp) {
+// Messages the hosts about this RSVP, and any earlier one that never went out.
+async function tellHosts(env, d1) {
   try {
-    const { n } = await d1.prepare("select count(*) + coalesce(sum(guests), 0) as n from rsvps where party = ?").bind(PARTY).first();
-    await notifyRsvp(env, rsvp, n);
+    await sendPending(env, d1, PARTY);
   } catch (err) {
     console.error("RSVP message failed", String(err?.message));
   }

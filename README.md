@@ -161,7 +161,7 @@ One-time setup in the Cloudflare dashboard:
    3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and copy the number at `message.chat.id`.
    4. Add `TELEGRAM_BOT_TOKEN` (as a secret) and `TELEGRAM_CHAT_ID` to the Pages project, then redeploy. Several chat ids can be comma separated (each person presses Start first); a group's id works too, once the bot is added to the group.
 
-   Without them nothing is sent. To check it, open `/api/notify-test?key=YOUR_ADMIN_KEY`: it sends a test message and shows which variables are set and what Telegram answered. Variables only reach deployments built after they were added, and Production and Preview each have their own.
+   Each RSVP records when its message went out (`notified_at`). One that hasn't had a message, because Telegram refused it or the variables weren't set yet, is sent along with the next RSVP, oldest first, ten at a time. To check the setup, open `/api/notify-test?key=YOUR_ADMIN_KEY`: it sends a test message, shows which variables are set and what Telegram answered, and sends the next ten waiting RSVPs (reload until `pending` is 0). Variables only reach deployments built after they were added, and Production and Preview each have their own.
 
    The message has the name, plus-ones, position and department, both messages, contact details and the new headcount.
 
