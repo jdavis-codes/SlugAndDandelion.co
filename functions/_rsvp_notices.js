@@ -42,23 +42,23 @@ export async function sendPendingRsvps(env, d1, party) {
 }
 
 // What the notice says. This is the part to change for a different form.
-function describe(rsvp, headcount) {
+export function describe(rsvp, headcount) {
   const role = [rsvp.position, rsvp.dept].filter(Boolean).join(", ");
   // created_at is UTC, "YYYY-MM-DD HH:MM:SS". Only worth saying if it is old news.
   const filed = Date.parse(`${String(rsvp.created_at).replace(" ", "T")}Z`);
   const late = Number.isFinite(filed) && Date.now() - filed > 10 * 60 * 1000;
-  const lines = [
-    rsvp.guests > 0 && `Guests: ${rsvp.guests}`,
-    rsvp.boss_message && `To the boss: ${rsvp.boss_message}`,
-    rsvp.message && `To the host: ${rsvp.message}`,
-    rsvp.email && `Email: ${rsvp.email}`,
-    rsvp.phone && `Phone: ${rsvp.phone}`,
-    late && `Filed: ${String(rsvp.created_at).slice(0, 16)} UTC`,
-    `Headcount: ${headcount}`,
-  ];
+  const guests = rsvp.guests > 0 ? ` +${rsvp.guests}` : "";
   return {
-    title: `RSVP: ${rsvp.name}${rsvp.guests ? ` +${rsvp.guests}` : ""}${role ? ` (${role})` : ""}`,
-    body: lines.filter(Boolean).join("\n"),
+    // Who, with their guests, and the new headcount, up front: a locked
+    // phone shows only the first line.
+    title: `${rsvp.name}${guests} RSVP'd · headcount ${headcount}`,
+    // Then their message to the host, so it shows on a locked phone too.
+    body: [rsvp.message && `“${String(rsvp.message).trim()}”`, role].filter(Boolean).join("\n"),
+    fields: [
+      ["Email", rsvp.email],
+      ["Phone", rsvp.phone],
+      ["Filed", late ? `${String(rsvp.created_at).slice(0, 16)} UTC` : null],
+    ],
     url: "/hosts/", // tapping it opens the hosts app's guest list
   };
 }
