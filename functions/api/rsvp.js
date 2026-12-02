@@ -2,13 +2,15 @@
 //   GET  /api/rsvp            → public guest list (name, position, dept, guests, boss_message, when filed)
 //   GET  /api/rsvp?key=...    → every column (email, phone, etc.), if key matches the ADMIN_KEY secret
 //   POST /api/rsvp            → add an RSVP; it lands in a random free pocket.
-//                               Returns its id, pocket and a private edit key.
+//                               Returns its id, pocket and a private edit key,
+//                               and texts the hosts (see ../_notify.js).
 //   PATCH /api/rsvp           → change your own card  { id, key, slot?, doodle? }
 //                               slot moves it; doodle is its crayon scribble.
 // Needs a D1 database bound to the Pages project as `DB`.
 
 import { PARTY } from "../_party.js";
 import { logEvent } from "../_history.js";
+import { notifyRsvp } from "../_notify.js";
 
 // Optional text fields: column name → max length. Add one here and it is
 // accepted by POST and added to the table automatically on the next request.
@@ -101,7 +103,7 @@ export async function onRequestGet({ env, request }) {
   return json({ party: PARTY, headcount, rsvps: results });
 }
 
-export async function onRequestPost({ env, request }) {
+export async function onRequestPost({ env, request, waitUntil }) {
   const d1 = await db(env);
   if (!d1) return json({ error: NO_DB }, 503);
 
@@ -142,12 +144,23 @@ export async function onRequestPost({ env, request }) {
         .prepare(`insert into rsvps (${columns.join(", ")}, slot, edit_key) values (${columns.map(() => "?").join(", ")}, ?, ?) returning id`)
         .bind(...values, slot, key)
         .first();
+      // The text goes out after the reply, so filing never waits on it.
+      waitUntil(textHosts(env, d1, Object.fromEntries(columns.map((column, i) => [column, values[i]]))));
       return json({ ok: true, id: row.id, slot, key }, 201);
     } catch (err) {
       if (!/unique/i.test(String(err?.message))) throw err;
     }
   }
   return json({ error: "The rack is busy. Try again?" }, 503);
+}
+
+async function textHosts(env, d1, rsvp) {
+  try {
+    const { n } = await d1.prepare("select count(*) + coalesce(sum(guests), 0) as n from rsvps where party = ?").bind(PARTY).first();
+    await notifyRsvp(env, rsvp, n);
+  } catch (err) {
+    console.error("RSVP text failed", err);
+  }
 }
 
 export async function onRequestPatch({ env, request }) {

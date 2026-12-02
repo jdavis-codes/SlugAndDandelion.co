@@ -155,6 +155,8 @@ One-time setup in the Cloudflare dashboard:
 2. **Pages project → Settings → Bindings → Add → D1 database**, variable name `DB`, for both Production and Preview. Redeploy.
 3. Optional: add a secret `ADMIN_KEY` to read the hosts-only columns (email, phone, fav color, birthday, message to the host) at `/api/rsvp?key=YOUR_KEY`.
 
+4. Optional: to get a text when someone RSVPs (`functions/_notify.js`, through Twilio), add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (as a secret), `TWILIO_FROM` (your Twilio number, `+1…`, or a Messaging Service SID, `MG…`) and `NOTIFY_TO` (the number to text, `+1…`; several can be comma separated), then redeploy. Without them nothing is sent. The text has the name, plus-ones, position and department, both messages, contact details and the new headcount.
+
 Archived sites have no database: when one that used Supabase is moved to `archive/`, export its tables to `data/*.json` (public — leave out contact details and private notes) and have its JS fall back to those files, as `archive/2026-08-SPORTS/js/rsvp.js` does.
 
 The table is created automatically on first request. Every row is tagged with `CURRENT_MONTH` from `build.sh`, so changing that variable gives the new party an empty guest list — no export or wipe step.
