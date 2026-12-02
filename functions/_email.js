@@ -13,8 +13,9 @@ export const emailReady = (env) => Boolean(env.RESEND_API_KEY && env.EMAIL_FROM)
 const BATCH = 100; // Resend's most per request
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
-// messages: [{ to, subject, text, html }]. Each goes to one address, so no
-// guest sees another's. Returns [{ to, ok, status, detail }]. Never throws.
+// messages: [{ to, subject, text, html }]. `to` is one address, or a list
+// of them (at most 50: Resend's limit) who all see each other on the email.
+// Returns [{ to, ok, status, detail }]. Never throws.
 export async function sendEmails(env, messages) {
   const results = [];
   for (let i = 0; i < messages.length; i += BATCH) {
@@ -29,7 +30,7 @@ export async function sendEmails(env, messages) {
         body: JSON.stringify(
           chunk.map((m) => ({
             from: env.EMAIL_FROM,
-            to: [m.to],
+            to: [].concat(m.to),
             subject: m.subject,
             text: m.text,
             html: m.html,

@@ -76,6 +76,19 @@
         .panel-head h2 { margin: 0; font-size: 1.15rem; }
         textarea { resize: vertical; min-height: 7.5em; }
         #email .row { margin-top: 4px; }
+        label.check { display: flex; align-items: flex-start; gap: 10px; color: var(--ink); font-size: 0.9rem; cursor: pointer; }
+        label.check input { width: auto; margin: 3px 0 0; flex: none; accent-color: var(--accent); }
+        label.check span span { display: block; color: var(--soft); font-size: 0.8rem; }
+
+        /* Checking before an email really goes out. */
+        #confirm-send { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 18px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3); }
+        #confirm-send::backdrop { background: rgba(0, 0, 0, 0.45); }
+        #confirm-send h2 { margin: 0 0 12px; font-size: 1.1rem; }
+        #confirm-send dl { margin: 0 0 14px; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 0.9rem; }
+        #confirm-send dt { color: var(--soft); }
+        #confirm-send dd { margin: 0; overflow-wrap: anywhere; }
+        #confirm-message { max-height: 30vh; overflow: auto; margin: 0 0 16px; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+        #confirm-send .row { justify-content: flex-end; }
         #email-status { margin: 12px 0 0; }
         #email-status:empty { display: none; }
         #email-status.bad { color: var(--bad); }
@@ -139,6 +152,7 @@
             <p class="note" id="email-who"></p>
             <label>Subject<input type="text" id="email-subject" maxlength="150" autocomplete="off"></label>
             <label>Message<textarea id="email-message" maxlength="5000" rows="6"></textarea></label>
+            <label class="check"><input type="checkbox" id="email-together"><span>One email with everyone on it<span>Guests see each other's addresses and can reply all. Otherwise each gets their own.</span></span></label>
             <label>Send tests to<input type="email" id="email-test-to" autocomplete="email" placeholder="you@example.com"></label>
             <div class="row">
                 <button id="email-send" disabled>Send to everyone</button>
@@ -147,6 +161,20 @@
             <p id="email-status" role="status" aria-live="polite"></p>
             <details id="email-history" hidden><summary></summary><ul id="email-sent"></ul></details>
         </section>
+
+        <dialog id="confirm-send" aria-labelledby="confirm-title">
+            <h2 id="confirm-title">Send this email?</h2>
+            <dl>
+                <dt>To</dt><dd id="confirm-to"></dd>
+                <dt>How</dt><dd id="confirm-how"></dd>
+                <dt>Subject</dt><dd id="confirm-subject"></dd>
+            </dl>
+            <div id="confirm-message"></div>
+            <div class="row">
+                <button class="quiet" id="confirm-cancel" autofocus>Cancel</button>
+                <button id="confirm-go">Send now</button>
+            </div>
+        </dialog>
 
     </main>
 
@@ -433,14 +461,15 @@
         const testTo = $("email-test-to").value.trim();
         if (!subject || !message) return sayEmail("Write a subject and a message first.", true);
         if (test && !testTo) return sayEmail("Put your address in “Send tests to” first.", true);
-        if (!test && !confirm(`Email “${subject}” to ${plural(emailInfo.recipients, "guest", "guests")}?`)) return;
+        const together = $("email-together").checked;
+        if (!test && !(await confirmSend(subject, message, together))) return;
         $("email-send").disabled = $("email-test").disabled = true;
         sayEmail(test ? "Sending a test…" : "Sending…");
         try {
           const resp = await fetch("/api/blast", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ key: $("key").value.trim(), subject, message, ...(test ? { test_to: testTo } : {}) }),
+            body: JSON.stringify({ key: $("key").value.trim(), subject, message, together, ...(test ? { test_to: testTo } : {}) }),
           });
           const data = await resp.json().catch(() => ({}));
           if (data.error) sayEmail(data.error, true);
@@ -454,6 +483,42 @@
         }
         loadEmail();
       }
+      // Everything about the email, laid out, before it goes: resolves true to send.
+      async function confirmSend(subject, message, together) {
+        let names = [];
+        try {
+          const resp = await fetch(`/api/rsvp?key=${encodeURIComponent($("key").value.trim())}`, { cache: "no-store" });
+          const seen = new Set();
+          for (const r of (await resp.json()).rsvps || []) {
+            const email = (r.email || "").trim();
+            if (!/^\S+@\S+\.\S+$/.test(email) || seen.has(email.toLowerCase())) continue;
+            seen.add(email.toLowerCase());
+            names.push(`${r.name} <${email}>`);
+          }
+        } catch {}
+        const n = names.length || emailInfo.recipients;
+        $("confirm-title").textContent = `Send this to ${plural(n, "guest", "guests")}?`;
+        $("confirm-to").textContent = names.length ? names.join(", ") : plural(n, "guest", "guests");
+        $("confirm-how").textContent = together
+          ? n > 50 ? "Everyone on the To line (in emails of 50), so they see each other and can reply all" : "One email with everyone on the To line: they see each other and can reply all"
+          : "One email each: nobody sees anyone else";
+        $("confirm-subject").textContent = subject;
+        $("confirm-message").textContent = message;
+        $("confirm-go").textContent = `Send to ${plural(n, "guest", "guests")}`;
+        const dialog = $("confirm-send");
+        dialog.showModal();
+        return new Promise((resolve) => {
+          const done = (go) => {
+            dialog.close();
+            $("confirm-go").onclick = $("confirm-cancel").onclick = dialog.oncancel = null;
+            resolve(go);
+          };
+          $("confirm-go").onclick = () => done(true);
+          $("confirm-cancel").onclick = () => done(false);
+          dialog.oncancel = () => done(false); // Escape
+        });
+      }
+
       $("email-send").addEventListener("click", () => sendBlast(false));
       $("email-test").addEventListener("click", () => sendBlast(true));
 

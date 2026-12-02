@@ -1,9 +1,11 @@
 // Hosts only: email everyone who RSVP'd to this party with an email address.
 // Slug Central's "Email everyone" box uses this.
 //   GET  /api/blast?key=ADMIN_KEY   → { ready, from, recipients, blasts: [the ones sent before] }
-//   POST /api/blast  { key, subject, message, test_to? }
-//        sends it to every guest (one email each), or with test_to only to
-//        that address. Returns { sent, failed, results }.
+//   POST /api/blast  { key, subject, message, together?, test_to? }
+//        sends it to every guest: one email each, or with together, one email
+//        with everyone on it (they see each other and can reply all; 50 a
+//        time, Resend's limit). With test_to, only to that address.
+//        Returns { sent, failed, results }: sent and failed count guests.
 // Sending needs email set up (see ../_email.js). Blasts are logged in the
 // email_blasts table.
 
@@ -19,6 +21,7 @@ function json(body, status = 200) {
 }
 
 const isEmail = (text) => /^\S+@\S+\.\S+$/.test(text);
+const TOGETHER_MAX = 50; // addresses on one email, Resend's limit
 // "2026-12-Company-Holiday-Party" → "Company Holiday Party"
 const partyName = PARTY.replace(/^\d{4}-\d{2}-/, "").replace(/-/g, " ");
 
@@ -61,8 +64,10 @@ async function guests(d1) {
 const escape = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // The email itself: the hosts' message as typed, and a line saying why it came.
-function compose(subject, message, site) {
-  const why = `You're getting this because you RSVP'd to the ${partyName} at ${site}. Reply if you'd rather not get these.`;
+function compose(subject, message, site, together) {
+  const why = together
+    ? `Sent to everyone who RSVP'd to the ${partyName} at ${site} with an email, so "reply all" reaches the whole list. Reply just to us if you'd rather not get these.`
+    : `You're getting this because you RSVP'd to the ${partyName} at ${site}. Reply if you'd rather not get these.`;
   const text = `${message}\n\n—\n${why}`;
   const html = `<!doctype html><html><body style="margin:0;padding:24px 16px;background:#f0eee9">
 <div style="max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #d9d5ca;font:16px/1.5 'Courier New',Courier,monospace;color:#1b1d2a">
@@ -120,14 +125,21 @@ export async function onRequestPost({ env, request }) {
   const to = testTo ? [{ email: testTo }] : await guests(d1);
   if (!to.length) return json({ error: "Nobody who RSVP'd gave an email address yet." }, 400);
 
-  const email = compose(testTo ? `[Test] ${subject}` : subject, message, new URL(request.url).host);
-  const results = await sendEmails(env, to.map((guest) => ({ to: guest.email, ...email })));
-  const sent = results.filter((r) => r.ok).length;
+  const together = Boolean(body.together);
+  const email = compose(testTo ? `[Test] ${subject}` : subject, message, new URL(request.url).host, together);
+  const addresses = to.map((guest) => guest.email);
+  // One email each, or everyone together on as few emails as Resend allows.
+  const groups = [];
+  if (together && !testTo) for (let i = 0; i < addresses.length; i += TOGETHER_MAX) groups.push(addresses.slice(i, i + TOGETHER_MAX));
+  else groups.push(...addresses);
+  const results = await sendEmails(env, groups.map((group) => ({ to: group, ...email })));
+  const sent = results.reduce((n, r) => n + (r.ok ? [].concat(r.to).length : 0), 0);
+  const failed = addresses.length - sent;
   if (!testTo) {
     await d1
       .prepare("insert into email_blasts (party, subject, message, recipients, delivered) values (?, ?, ?, ?, ?)")
       .bind(PARTY, subject, message, to.length, sent)
       .run();
   }
-  return json({ sent, failed: results.length - sent, results }, sent ? 200 : 502);
+  return json({ sent, failed, results }, sent ? 200 : 502);
 }
