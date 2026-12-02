@@ -196,7 +196,7 @@ Telegram's variables go on the Cloudflare Pages project (Settings → Variables 
 
 ### Web push
 
-On each device, open `/hosts/`, enter the hosts' key and press **Turn on notices here**. That's all. On an iPhone or iPad, first add the page to the Home Screen (Share → Add to Home Screen) and open it from there: Apple only allows notifications from sites saved that way.
+On each device, open `/hosts/`, enter the hosts' key and press **Turn on notices here**. That's all. Browsers that can install a site as an app (Chrome, Edge, Samsung Internet) also get an **Install** button on that page. On an iPhone or iPad, first add the page to the Home Screen (Share → Add to Home Screen) and open it from there: Apple only allows notifications from sites saved that way.
 
 The push services only take notices signed with a key pair, so the site makes its own the first time it is needed and keeps it in the `push_keys` table. Emptying that table signs every device off.
 

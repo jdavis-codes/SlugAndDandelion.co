@@ -44,6 +44,12 @@
         <h1>Host notices</h1>
         <p class="lede">Get a notification on this device when something happens on the site, such as a new RSVP.</p>
 
+        <section id="app" hidden>
+            <h2>Install as an app</h2>
+            <p>Opens from your home screen or dock like an app, with its own icon.</p>
+            <button id="install-app">Install</button>
+        </section>
+
         <section>
             <label>Hosts' key<input type="password" id="key" autocomplete="current-password"></label>
             <label>Name for this device<input type="text" id="label" maxlength="60" autocomplete="off"></label>
@@ -168,6 +174,33 @@
         }
       });
 
+      // Browsers that can install a site as an app (Chrome, Edge, Samsung
+      // Internet) say so with this event; it is kept and replayed on a tap.
+      // Safari and Firefox never send it: on an iPhone the Home Screen steps
+      // above do the same job.
+      let installer = null;
+      const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+      addEventListener("beforeinstallprompt", (event) => {
+        event.preventDefault();
+        if (installed()) return;
+        installer = event;
+        $("app").hidden = false;
+      });
+      $("install-app").addEventListener("click", async () => {
+        if (!installer) return;
+        installer.prompt();
+        const { outcome } = await installer.userChoice;
+        installer = null;
+        $("app").hidden = true;
+        if (outcome !== "accepted") say("Not installed. You can install it later from the browser's menu.");
+      });
+      addEventListener("appinstalled", () => {
+        $("app").hidden = true;
+        say("Installed. Open Host notices from your home screen or dock.");
+      });
+
+      // Registered straight away: browsers only offer to install a page that has one.
+      if ("serviceWorker" in navigator) worker().catch(() => {});
       refresh();
     })();
     </script>
