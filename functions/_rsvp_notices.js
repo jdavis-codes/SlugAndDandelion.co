@@ -42,7 +42,7 @@ export async function sendPendingRsvps(env, d1, party) {
 }
 
 // What the notice says. This is the part to change for a different form.
-function describe(rsvp, headcount) {
+export function describe(rsvp, headcount) {
   const role = [rsvp.position, rsvp.dept].filter(Boolean).join(", ");
   // created_at is UTC, "YYYY-MM-DD HH:MM:SS". Only worth saying if it is old news.
   const filed = Date.parse(`${String(rsvp.created_at).replace(" ", "T")}Z`);
