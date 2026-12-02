@@ -48,6 +48,7 @@ function describe(rsvp, headcount) {
   const filed = Date.parse(`${String(rsvp.created_at).replace(" ", "T")}Z`);
   const late = Number.isFinite(filed) && Date.now() - filed > 10 * 60 * 1000;
   const lines = [
+    rsvp.guests > 0 && `Guests: ${rsvp.guests}`,
     rsvp.boss_message && `To the boss: ${rsvp.boss_message}`,
     rsvp.message && `To the host: ${rsvp.message}`,
     rsvp.email && `Email: ${rsvp.email}`,

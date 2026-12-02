@@ -158,29 +158,33 @@ main {
 .memo p { margin: 0; }
 .memo .attire { margin-top: 20px; padding: 0 8px; text-align: center; }
 
-.plus-one {
+/* "I am bringing [n] guests": a number typed on a short rule, like the fields above. */
+.guests {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-end;
+  gap: 8px;
   padding: 14px 18px;
+  font-size: 0.93rem;
+}
+
+.guests select {
+  width: 3.2em;
+  height: 1.6em;
+  padding: 0.35em 16px 0 6px; /* down onto the line, level with the words beside it */
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  /* a small typed caret, since the browser's own is hidden */
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231b1d2a' stroke-width='1.6'/%3E%3C/svg%3E") right 2px center / 9px auto no-repeat;
+  color: var(--ink);
+  font: 16px/1.1 var(--type); /* 16px keeps iOS from zooming the page on focus */
+  text-align: center;
   cursor: pointer;
 }
 
-.plus-one input { position: absolute; opacity: 0; }
-
-.plus-one .box {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 2px solid var(--ink);
-  font-size: 1.3rem;
-  line-height: 1;
-}
-
-.plus-one input:checked + .box::after { content: "X"; padding-top: 3px; }
-.plus-one input:focus-visible + .box { outline: 2px solid var(--ink); outline-offset: 2px; }
+.guests select:focus { outline: 0; background-color: rgba(27, 29, 42, 0.08); }
 
 .memos { padding: 16px 18px 4px; }
 .memos label { display: block; margin-bottom: 14px; font-size: 0.9rem; }
