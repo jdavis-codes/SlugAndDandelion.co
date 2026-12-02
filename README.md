@@ -218,7 +218,7 @@ The app picks up changes the next time it opens or comes back to the front, with
 
 ### Emailing guests
 
-Slug Central has an **Email everyone** box: a subject and a message go to every guest of the current party who gave an email, one email each (nobody sees anyone else's address), with a line at the bottom saying why they got it. Tick **One email with everyone on it** to put all the guests on the To line instead, so they can reply all (Resend allows 50 addresses an email, so a bigger list goes in emails of 50). Before anything goes to guests, a confirmation shows who it's going to, how, and the message. **Send me a test** sends it only to the address you give, marked `[Test]`. Past blasts are listed under it (the `email_blasts` table). The API is `functions/api/blast.js`; sending is `functions/_email.js`.
+Slug Central has an **Email everyone** box: a subject and a message go to every guest of the current party who gave an email, one email each (nobody sees anyone else's address), with a line at the bottom saying why they got it. Tick **CC everyone** to put all the guests on the To line instead, so they can reply all (Resend allows 50 addresses an email, so a bigger list goes in emails of 50). Before anything goes to guests, a confirmation shows who it's going to, how, and the message. **Send me a test** sends it only to the address you give, marked `[Test]`. Past blasts are listed under it (the `email_blasts` table). The API is `functions/api/blast.js`; sending is `functions/_email.js`.
 
 It sends through [Resend](https://resend.com) (free for 3,000 emails a month, at most 100 a day). To set it up:
 

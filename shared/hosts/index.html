@@ -152,7 +152,7 @@
             <p class="note" id="email-who"></p>
             <label>Subject<input type="text" id="email-subject" maxlength="150" autocomplete="off"></label>
             <label>Message<textarea id="email-message" maxlength="5000" rows="6"></textarea></label>
-            <label class="check"><input type="checkbox" id="email-together"><span>One email with everyone on it<span>Guests see each other's addresses and can reply all. Otherwise each gets their own.</span></span></label>
+            <label class="check"><input type="checkbox" id="email-together"><span>CC everyone<span>Guests see each other and can reply all. Unticked, it's BCC.</span></span></label>
             <label>Send tests to<input type="email" id="email-test-to" autocomplete="email" placeholder="you@example.com"></label>
             <div class="row">
                 <button id="email-send" disabled>Send to everyone</button>
@@ -499,9 +499,7 @@
         const n = names.length || emailInfo.recipients;
         $("confirm-title").textContent = `Send this to ${plural(n, "guest", "guests")}?`;
         $("confirm-to").textContent = names.length ? names.join(", ") : plural(n, "guest", "guests");
-        $("confirm-how").textContent = together
-          ? n > 50 ? "Everyone on the To line (in emails of 50), so they see each other and can reply all" : "One email with everyone on the To line: they see each other and can reply all"
-          : "One email each: nobody sees anyone else";
+        $("confirm-how").textContent = together ? (n > 50 ? "CC (in emails of 50)" : "CC") : "BCC";
         $("confirm-subject").textContent = subject;
         $("confirm-message").textContent = message;
         $("confirm-go").textContent = `Send to ${plural(n, "guest", "guests")}`;
