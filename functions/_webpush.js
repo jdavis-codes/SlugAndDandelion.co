@@ -13,7 +13,7 @@
 // encrypted for one browser (RFC 8291, aes128gcm) and the request is signed
 // with the site's key (VAPID, RFC 8292).
 
-const CONTACT = "https://sluganddandelion.co"; // who the push services can reach about this sender
+const CONTACT = "https://slugdandelion.party"; // who the push services can reach about this sender
 const TTL = 24 * 60 * 60; // how long a push service holds a notice for a phone that is off
 
 const encoder = new TextEncoder();
