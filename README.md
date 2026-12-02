@@ -216,6 +216,18 @@ delete from sluggy_facts where id = 3;
 
 The app picks up changes the next time it opens or comes back to the front, with no deploy. An empty table leaves him with nothing to say.
 
+### Emailing guests
+
+Slug Central has an **Email everyone** box: a subject and a message go to every guest of the current party who gave an email, one email each (nobody sees anyone else's address), with a line at the bottom saying why they got it. Tick **CC everyone** to put all the guests on the To line instead, so they can reply all (Resend allows 50 addresses an email, so a bigger list goes in emails of 50). Before anything goes to guests, a confirmation shows who it's going to, how, and the message. **Send me a test** sends it only to the address you give, marked `[Test]`. Past blasts are listed under it (the `email_blasts` table). The API is `functions/api/blast.js`; sending is `functions/_email.js`.
+
+It sends through [Resend](https://resend.com) (free for 3,000 emails a month, at most 100 a day). To set it up:
+
+1. Sign up at resend.com and add the domain `slugdandelion.party` (Domains → Add domain). Add the DNS records it shows; if the domain's DNS is on Cloudflare, Resend can add them for you. Wait for it to say Verified.
+2. Make an API key (API Keys → Create, "Sending access").
+3. On the Pages project add `RESEND_API_KEY` (as a secret) and `EMAIL_FROM`, e.g. `Slug & Dandelion <party@slugdandelion.party>`. Optionally `EMAIL_REPLY_TO`, your own address, so replies reach you. Redeploy.
+
+To use another provider, rewrite `sendEmails` in `functions/_email.js`: it gets a list of `{ to, subject, text, html }` and returns how each went.
+
 ### Being told about something else
 
 `functions/_notify.js` knows nothing about RSVPs. From any function:
