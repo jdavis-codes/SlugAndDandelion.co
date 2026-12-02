@@ -10,21 +10,17 @@
 // To add a channel, write its send function (returning [{ to, ok, status,
 // detail }], never throwing) and add it to the list below.
 //
-// /hosts/ (or /api/notify-test?key=ADMIN_KEY) sends a test on every channel.
+// /api/notify-test?key=ADMIN_KEY sends a test on every channel.
 
 import { sendTelegram } from "./_telegram.js";
 import { sendWebPush } from "./_webpush.js";
 
 // message: { title, body?, url?, tag? }. url is where a tapped notification
 // goes; notices with the same tag replace one another on a device.
-// options (for tests): { only: "telegram" | "push", device: a push endpoint }.
 // Returns { delivered, telegram: […], push: […] }; delivered is true if it
 // reached anyone at all. Never throws.
-export async function notifyHosts(env, d1, message, { only, device } = {}) {
+export async function notifyHosts(env, d1, message) {
   const text = [message.title, message.body].filter(Boolean).join("\n");
-  const [telegram, push] = await Promise.all([
-    only && only !== "telegram" ? [] : sendTelegram(env, text),
-    only && only !== "push" ? [] : sendWebPush(d1, message, device),
-  ]);
+  const [telegram, push] = await Promise.all([sendTelegram(env, text), sendWebPush(d1, message)]);
   return { delivered: [...telegram, ...push].some((r) => r.ok), telegram, push };
 }

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<!-- The hosts' page: turns on notices for this device and tests them. Not
-     linked from the site, and nothing here works without the ADMIN_KEY secret.
+<!-- The hosts' page: turns on notices for this device. Not linked from the
+     site, and nothing here works without the ADMIN_KEY secret. In a browser
+     tab it only explains how to install it; the controls are in the app.
      It lives in shared/, so it is the same every month. -->
 <html lang="en">
 <head>
@@ -25,19 +26,18 @@
         .lede, .note { color: var(--soft); }
         .note { font-size: 0.875rem; }
         section { margin-top: 16px; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
-        section[hidden] { display: none; }
+        [hidden] { display: none !important; }
         label { display: block; margin-bottom: 10px; font-size: 0.875rem; color: var(--soft); }
         input { display: block; width: 100%; margin-top: 4px; padding: 10px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
         button { padding: 10px 14px; font: inherit; font-weight: 600; color: var(--bg); background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
         button.quiet { color: var(--ink); background: transparent; border: 1px solid var(--line); }
         button:disabled { opacity: 0.5; cursor: default; }
         .row { display: flex; flex-wrap: wrap; gap: 8px; }
-        #status { min-height: 1.45em; margin: 12px 0 0; }
+        #status { margin: 12px 0 0; }
+        #status:empty { display: none; }
         #status.bad { color: var(--bad); }
-        pre { margin: 10px 0 0; padding: 10px; overflow-x: auto; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
-        pre:empty { display: none; }
         ol { margin: 0 0 10px; padding-left: 20px; }
-        h2.tests { margin: 18px 0 8px; font-size: 0.875rem; font-weight: 600; color: var(--soft); }
+        li + li { margin-top: 4px; }
     </style>
 </head>
 <body>
@@ -45,58 +45,100 @@
         <h1>Host notices</h1>
         <p class="lede">Get a notification on this device when something happens on the site, such as a new RSVP.</p>
 
-        <section id="app" hidden>
-            <h2>Install as an app</h2>
-            <p>Opens from your home screen or dock like an app, with its own icon.</p>
-            <button id="install-app">Install</button>
+        <!-- In a browser tab: how to install it, for the browser in use. -->
+        <section id="get-app" hidden>
+            <h2>First, install this page as an app</h2>
+            <div id="prompt" hidden>
+                <p>This browser can install it straight away.</p>
+                <button id="install">Install</button>
+            </div>
+            <ol id="steps"></ol>
+            <p class="note" id="why">Notices arrive through the app, so they work even when no tab is open.</p>
         </section>
 
-        <section>
+        <!-- In the installed app. -->
+        <section id="controls" hidden>
             <label>Hosts' key<input type="password" id="key" autocomplete="current-password"></label>
             <label>Name for this device<input type="text" id="label" maxlength="60" autocomplete="off"></label>
             <div class="row">
-                <button id="on" disabled>Turn on notices here</button>
+                <button id="on" disabled>Turn on notices</button>
                 <button id="off" class="quiet" hidden>Turn off</button>
             </div>
-            <h2 class="tests">Tests</h2>
-            <div class="row">
-                <button id="test-device" class="quiet" hidden>This device</button>
-                <button id="test-local" class="quiet" hidden>This device, without the server</button>
-                <button id="test" class="quiet">Everything</button>
-            </div>
             <p id="status" role="status" aria-live="polite"></p>
-            <pre id="report"></pre>
-        </section>
-
-        <section id="install" hidden>
-            <h2>On an iPhone or iPad, add this page to the Home Screen first</h2>
-            <ol>
-                <li>Tap the Share button in Safari.</li>
-                <li>Choose <b>Add to Home Screen</b>.</li>
-                <li>Open <b>Host notices</b> from the Home Screen and turn notices on there.</li>
-            </ol>
-            <p class="note">Apple only allows notifications from sites saved this way.</p>
         </section>
     </main>
 
     <script>
     (() => {
       const $ = (id) => document.getElementById(id);
+      const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+      const worker = () => navigator.serviceWorker.register("sw.js", { scope: "/hosts/" }).then(() => navigator.serviceWorker.ready);
+
+      // ── In a browser tab ─────────────────────────────────────────────────
+      if (!installed) {
+        const ua = navigator.userAgent;
+        const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        const android = /Android/.test(ua);
+        const firefox = /Firefox|FxiOS/.test(ua);
+        const edge = /Edg\//.test(ua);
+        const chromium = /Chrome|CriOS|Edg\//.test(ua);
+        const safari = /Safari/.test(ua) && !chromium && !firefox;
+        const open = "Open <b>Host notices</b> from there and turn notices on.";
+
+        // Steps for when the browser won't offer it itself.
+        let steps;
+        if (ios) steps = ["Open this page in Safari, and tap the <b>Share</b> button.", "Choose <b>Add to Home Screen</b>.", "Open <b>Host notices</b> from the Home Screen and turn notices on."];
+        else if (android && firefox) steps = ["Open the <b>⋮</b> menu.", "Choose <b>Install</b> (or <b>Add to Home screen</b>).", open.replace("there", "the home screen")];
+        else if (android) steps = ["Open the browser's <b>⋮</b> menu.", "Choose <b>Install app</b> (or <b>Add to Home screen</b>, then <b>Install</b>).", open.replace("there", "the home screen")];
+        else if (safari) steps = ["In Safari, choose <b>File → Add to Dock</b>.", "Open <b>Host notices</b> from the Dock and turn notices on."];
+        else if (edge) steps = ["Open the <b>…</b> menu.", "Choose <b>Apps → Install this site as an app</b>.", open.replace("there", "your apps")];
+        else if (chromium) steps = ["Click the install icon at the right of the address bar, or open the <b>⋮</b> menu and choose <b>Cast, save and share → Install page as app</b>.", "If it says <b>Open in Host notices</b>, it is already installed: open it.", open.replace("there", "your apps")];
+        else if (firefox) steps = ["Firefox on a computer can't install apps. Open this page in Chrome, Edge or Safari instead."];
+        else steps = ["Use your browser's menu to install this page or add it to your home screen.", open.replace("there", "your apps")];
+        $("steps").innerHTML = steps.map((s) => `<li>${s}</li>`).join("");
+        if (ios) $("why").textContent = "Apple only allows notifications from sites added to the Home Screen.";
+        $("get-app").hidden = false;
+
+        // Chrome, Edge and Samsung Internet offer the install themselves.
+        let installer = null;
+        addEventListener("beforeinstallprompt", (event) => {
+          event.preventDefault();
+          installer = event;
+          $("prompt").hidden = false;
+          $("steps").hidden = true;
+        });
+        $("install").addEventListener("click", async () => {
+          if (!installer) return;
+          installer.prompt();
+          await installer.userChoice;
+          installer = null;
+          $("prompt").hidden = true;
+          $("steps").hidden = false;
+        });
+        addEventListener("appinstalled", () => {
+          $("prompt").hidden = true;
+          $("steps").hidden = false;
+          $("steps").innerHTML = `<li>Installed. ${open.replace("there", "your home screen or apps")}</li>`;
+        });
+
+        // Browsers only offer to install a page with a service worker.
+        if ("serviceWorker" in navigator) worker().catch(() => {});
+        return;
+      }
+
+      // ── In the installed app ─────────────────────────────────────────────
       const unb64u = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
       const remembered = (name) => { try { return localStorage.getItem(name) || ""; } catch { return ""; } };
       const remember = (name, value) => { try { localStorage.setItem(name, value); } catch {} };
-
       const say = (text, bad = false) => { $("status").textContent = text; $("status").classList.toggle("bad", bad); };
       const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-      const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       let publicKey = null;
 
+      $("controls").hidden = false;
       $("key").value = remembered("hosts-key");
       $("label").value = remembered("hosts-device") || (navigator.userAgent.match(/iPhone|iPad|Android|Macintosh|Windows|Linux/) || ["This device"])[0].replace("Macintosh", "Mac");
       $("key").addEventListener("change", () => remember("hosts-key", $("key").value.trim()));
       $("label").addEventListener("change", () => remember("hosts-device", $("label").value.trim()));
-
-      const worker = () => navigator.serviceWorker.register("sw.js", { scope: "/hosts/" }).then(() => navigator.serviceWorker.ready);
 
       async function api(method, body) {
         const resp = await fetch("/api/push", {
@@ -110,22 +152,19 @@
         return data;
       }
 
-      // What this device can do, and whether it is already signed up.
+      // Whether this device is already signed up.
       async function refresh() {
+        if (!supported) return say("This device can't show notifications.", true);
         try {
           publicKey = (await api("GET")).publicKey;
         } catch (err) {
           return say(err.message, true);
         }
-        $("install").hidden = supported || !apple;
         if (!publicKey) return say("The site has no database yet, so it can't sign devices up.", true);
-        if (!supported) return say(apple ? "Add this page to the Home Screen to get notices here (see below)." : "This browser can't show notifications.", true);
         const current = await (await worker()).pushManager.getSubscription();
         $("on").disabled = false;
-        $("on").textContent = current ? "Sign up again" : "Turn on notices here";
+        $("on").textContent = current ? "Sign up again" : "Turn on notices";
         $("off").hidden = !current;
-        $("test-device").hidden = !current;
-        $("test-local").hidden = Notification.permission !== "granted";
         if (current && !$("status").textContent) say("Notices are on for this device.");
       }
 
@@ -133,7 +172,7 @@
         try {
           if (!$("key").value.trim()) return say("Enter the hosts' key first.", true);
           // Asked for straight from the tap: browsers refuse it otherwise.
-          if ((await Notification.requestPermission()) !== "granted") return say("Notifications are blocked for this site. Allow them in the browser's settings, then try again.", true);
+          if ((await Notification.requestPermission()) !== "granted") return say("Notifications are blocked for this app. Allow them in the device's settings, then try again.", true);
           const registration = await worker();
           const options = { userVisibleOnly: true, applicationServerKey: unb64u(publicKey) };
           let subscription;
@@ -147,7 +186,7 @@
             subscription = await registration.pushManager.subscribe(options);
           }
           await api("POST", { subscription: subscription.toJSON(), label: $("label").value.trim() });
-          say("Notices are on for this device. Send a test to see one.");
+          say("Notices are on for this device.");
         } catch (err) {
           say(err.message || "That didn't work.", true);
         }
@@ -168,71 +207,6 @@
         refresh();
       });
 
-      // Through the server: every channel, or just this device.
-      async function test(params = {}) {
-        say("Sending…");
-        $("report").textContent = "";
-        try {
-          const query = new URLSearchParams({ key: $("key").value.trim(), ...params });
-          const resp = await fetch(`/api/notify-test?${query}`, { cache: "no-store" });
-          const data = await resp.json();
-          if (!resp.ok) return say(data.error || `The site answered ${resp.status}.`, true);
-          const reached = [...(data.telegram?.results || []), ...(data.push?.results || [])].filter((r) => r.ok).length;
-          if (params.device) say(reached ? "The push service took it. If nothing shows within a few seconds, try the test without the server." : "The push service refused it. See the details below.", !reached);
-          else say(reached ? `Sent. It reached ${reached} ${reached === 1 ? "place" : "places"}.` : "It reached nobody. See the details below.", !reached);
-          $("report").textContent = JSON.stringify(data, null, 2);
-        } catch (err) {
-          say(err.message || "That didn't work.", true);
-        }
-      }
-      $("test").addEventListener("click", () => test());
-      $("test-device").addEventListener("click", async () => {
-        const current = await (await worker()).pushManager.getSubscription();
-        if (!current) return say("Notices aren't on for this device.", true);
-        test({ only: "push", device: current.endpoint });
-      });
-
-      // No server, no push service: the page shows one itself. If this one
-      // doesn't appear either, the browser or the computer is hiding them.
-      $("test-local").addEventListener("click", async () => {
-        $("report").textContent = "";
-        try {
-          await (await worker()).showNotification("Local test", { body: "Shown by this page, without the server.", tag: `local-${Date.now()}`, icon: "/hosts/icon-192.png" });
-          say(
-            "Shown. If it didn't appear, notifications are being hidden on this device: check the system's notification settings for this browser (on a Mac: System Settings → Notifications → Google Chrome), and Do Not Disturb or Focus."
-          );
-        } catch (err) {
-          say(err.message || "The browser wouldn't show it.", true);
-        }
-      });
-
-      // Browsers that can install a site as an app (Chrome, Edge, Samsung
-      // Internet) say so with this event; it is kept and replayed on a tap.
-      // Safari and Firefox never send it: on an iPhone the Home Screen steps
-      // above do the same job.
-      let installer = null;
-      const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-      addEventListener("beforeinstallprompt", (event) => {
-        event.preventDefault();
-        if (installed()) return;
-        installer = event;
-        $("app").hidden = false;
-      });
-      $("install-app").addEventListener("click", async () => {
-        if (!installer) return;
-        installer.prompt();
-        const { outcome } = await installer.userChoice;
-        installer = null;
-        $("app").hidden = true;
-        if (outcome !== "accepted") say("Not installed. You can install it later from the browser's menu.");
-      });
-      addEventListener("appinstalled", () => {
-        $("app").hidden = true;
-        say("Installed. Open Host notices from your home screen or dock.");
-      });
-
-      // Registered straight away: browsers only offer to install a page that has one.
-      if ("serviceWorker" in navigator) worker().catch(() => {});
       refresh();
     })();
     </script>

@@ -185,7 +185,7 @@ There are two channels. Each is off until it is set up, and a notice goes out on
 
 Telegram's variables go on the Cloudflare Pages project (Settings → Variables and Secrets). They only reach deployments built after they were added, and Production and Preview each have their own.
 
-**`/hosts/`** (unlinked; it asks for the `ADMIN_KEY` secret) is where a host turns notices on for a device and sends a test on every channel. The test shows which variables are set and what each channel answered. `/api/notify-test?key=YOUR_ADMIN_KEY` is the same test as plain JSON.
+**`/hosts/`** (unlinked; it asks for the `ADMIN_KEY` secret) is where a host turns notices on for a device. `/api/notify-test?key=YOUR_ADMIN_KEY` sends a test on every channel and shows which are set up and what each answered.
 
 ### Telegram
 
@@ -196,13 +196,13 @@ Telegram's variables go on the Cloudflare Pages project (Settings → Variables 
 
 ### Web push
 
-On each device, open `/hosts/`, enter the hosts' key and press **Turn on notices here**. That's all. Browsers that can install a site as an app (Chrome, Edge, Samsung Internet) also get an **Install** button on that page. On an iPhone or iPad, first add the page to the Home Screen (Share → Add to Home Screen) and open it from there: Apple only allows notifications from sites saved that way.
+On each device, open `/hosts/` and install it as an app: the page shows how for the browser you're in, with an **Install** button where the browser offers one (Chrome, Edge, Samsung Internet). Open the installed app, enter the hosts' key and press **Turn on notices**. In a browser tab the page shows only the install steps; the controls are in the app. (On an iPhone or iPad this is required anyway: Apple only allows notifications from sites added to the Home Screen.)
 
 The push services only take notices signed with a key pair, so the site makes its own the first time it is needed and keeps it in the `push_keys` table. Emptying that table signs every device off.
 
 A device whose browser has dropped its subscription is forgotten the next time a notice is sent.
 
-If a device gets nothing, the tests on `/hosts/` narrow it down. **This device** pushes to that device alone (or `/api/notify-test?key=…&only=push&device=<endpoint>`; `&only=telegram` tests Telegram alone). **This device, without the server** has the page show one itself: if that doesn't appear either, the browser or the computer is hiding notifications (on a Mac: System Settings → Notifications → the browser, and Focus). In Chrome, `chrome://gcm-internals` (press Start Recording, then test) shows whether a push arrived and whether it could be read.
+If a device gets nothing, check that the system allows the browser's notifications (on a Mac: System Settings → Notifications → the browser, and Focus). In Chrome, `chrome://gcm-internals` (press Start Recording, then send a test) shows whether a push arrived and whether it could be read.
 
 ### Being told about something else
 
@@ -220,7 +220,7 @@ What an RSVP notice says is `describe()` in `functions/_rsvp_notices.js`: name, 
 
 ### RSVPs that were missed
 
-Each RSVP records when its notice went out (`notified_at`). One that hasn't had one, because nothing got through or no channel was set up yet, is sent along with the next RSVP, oldest first, ten at a time; the test on `/hosts/` sends the next ten too (again until `pending` is 0). This is per party, so a new month starts with nothing waiting.
+Each RSVP records when its notice went out (`notified_at`). One that hasn't had one, because nothing got through or no channel was set up yet, is sent along with the next RSVP, oldest first, ten at a time; the test at `/api/notify-test` sends the next ten too (again until `pending` is 0). This is per party, so a new month starts with nothing waiting.
 
 To add a channel, write its send function (returning `[{ to, ok, status, detail }]`, never throwing) and add it to `notifyHosts`.
 

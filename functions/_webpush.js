@@ -110,15 +110,14 @@ export async function listSubscriptions(d1) {
 
 // Shows { title, body, url, tag } on every signed-up device (the service
 // worker, shared/hosts/sw.js, turns it into a notification) and says how each
-// went: [{ to, ok, status, detail }]. Never throws. Given an endpoint, it
-// goes to that one device only. A device whose browser has
+// went: [{ to, ok, status, detail }]. Never throws. A device whose browser has
 // dropped its subscription is forgotten.
-export async function sendWebPush(d1, message, endpoint) {
+export async function sendWebPush(d1, message) {
   if (!d1) return [];
   let devices;
   let signer;
   try {
-    devices = (await listSubscriptions(d1)).filter((d) => !endpoint || d.endpoint === endpoint);
+    devices = await listSubscriptions(d1);
     if (!devices.length) return [];
     signer = await vapidSigner(await siteKeys(d1));
   } catch (err) {
