@@ -12,8 +12,9 @@ export async function notifyRsvp(env, rsvp, headcount) {
   const lines = [
     `RSVP: ${rsvp.name}${rsvp.guests ? ` +${rsvp.guests}` : ""}${role ? ` (${role})` : ""}`,
     rsvp.boss_message && `To the boss: ${rsvp.boss_message}`,
-    rsvp.message && `Note: ${rsvp.message}`,
-    [rsvp.email, rsvp.phone].filter(Boolean).join(" · "),
+    rsvp.message && `To the host: ${rsvp.message}`,
+    rsvp.email && `Email: ${rsvp.email}`,
+    rsvp.phone && `Phone: ${rsvp.phone}`,
     `Headcount: ${headcount}`,
   ];
   await sendTelegram(env, lines.filter(Boolean).join("\n"));
