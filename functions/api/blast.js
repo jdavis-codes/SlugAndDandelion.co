@@ -47,10 +47,10 @@ async function table(d1) {
   await ready;
 }
 
-// Everyone of this party with an email, once each.
+// Everyone coming to this party with an email, once each (not those who can't make it).
 async function guests(d1) {
   const { results } = await d1
-    .prepare("select name, email from rsvps where party = ? and email is not null and trim(email) != '' order by id")
+    .prepare("select name, email from rsvps where party = ? and not coalesce(declined, 0) and email is not null and trim(email) != '' order by id")
     .bind(PARTY)
     .all();
   const seen = new Map();

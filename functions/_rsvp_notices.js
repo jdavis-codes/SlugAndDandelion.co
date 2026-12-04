@@ -17,7 +17,7 @@ export async function sendPendingRsvps(env, d1, party) {
     .bind(party, BATCH)
     .all();
   const { n: headcount } = results.length
-    ? await d1.prepare("select count(*) + coalesce(sum(guests), 0) as n from rsvps where party = ?").bind(party).first()
+    ? await d1.prepare("select count(*) + coalesce(sum(guests), 0) as n from rsvps where party = ? and not coalesce(declined, 0)").bind(party).first()
     : {};
   for (const rsvp of results) {
     // Two runs at once must not both send it: whoever claims the row sends.
@@ -51,7 +51,7 @@ export function describe(rsvp, headcount) {
   return {
     // Who, with their guests, and the new headcount, up front: a locked
     // phone shows only the first line.
-    title: `${rsvp.name}${guests} RSVP'd · ${headcount} total`,
+    title: rsvp.declined ? `${rsvp.name} can't make it · ${headcount} total` : `${rsvp.name}${guests} RSVP'd · ${headcount} total`,
     // Then their message to the host, so it shows on a locked phone too.
     body: [rsvp.message && `“${String(rsvp.message).trim()}”`, role].filter(Boolean).join("\n"),
     fields: [

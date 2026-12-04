@@ -46,8 +46,9 @@
             </div>
             <div class="card-drawer">
             <form class="card" id="rsvp-form" novalidate>
-                <div class="logo" aria-hidden="true"></div>
-
+                <!-- Stamped across the card when you decline (js/rsvp.js). -->
+                <div class="regrets" aria-hidden="true"><span>Next time!</span><span>XOXO</span></div>
+                <div class="kiss" aria-hidden="true"></div>
                 <div class="fields">
                     <label class="f-date">Date<input type="text" name="date" readonly tabindex="-1"></label>
                     <label class="f-name">Name<input type="text" name="name" maxlength="80" autocomplete="name" required></label>
@@ -99,6 +100,8 @@
                     <div class="signature" id="signature" aria-hidden="true"></div>
                     <div class="sign-caption">Employee's Signature</div>
                     <button type="submit">Sign &amp; RSVP</button>
+                    <button type="button" id="decline" class="decline">Can't make it, calling out</button>
+                    <button type="button" id="cancel-edit" class="decline" hidden>Cancel</button>
                     <p id="rsvp-status" role="status" aria-live="polite"></p>
                 </div>
 
