@@ -255,6 +255,10 @@ To add a channel, write its send function (returning `[{ to, ok, status, detail 
 
 ---
 
+### Editing your RSVP (2026-12)
+
+A card filed from this browser (its private key is in localStorage) shows an **Edit** button when it pops up. That puts the card's details back in the form, Sign & RSVP becomes **Save** (with **Cancel** beside it), and saving updates the card in its pocket (`PATCH /api/rsvp` with `card`, checked like a new RSVP; `GET /api/rsvp?id=…&card_key=…` reads it back). No notice goes to the hosts for an edit; Slug Central shows the change.
+
 ### Calling out (2026-12)
 
 **Can't make it, calling out**, under Sign & RSVP, declines. The time card is punched at the clock like any other, but comes back up stamped NEXT TIME! XOXO, grows to the middle of the screen, gets a lipstick kiss with a bounce (`assets/kiss.webp`), then fades away instead of going into the rack. With reduced motion the paper card is stamped and kissed where it is. It's saved as an RSVP with `declined = 1` and no pocket: off the rack and out of the headcount, the hosts still get a notice ("Name can't make it · 7 total"), Slug Central lists it struck through with a "Can't make it" tag, and email blasts skip it.

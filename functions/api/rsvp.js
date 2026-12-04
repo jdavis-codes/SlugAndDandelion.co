@@ -7,8 +7,11 @@
 //                               With { declined: true } it's a "can't make it":
 //                               kept for the hosts, but no pocket, no card on
 //                               the rack and not in the headcount.
-//   PATCH /api/rsvp           → change your own card  { id, key, slot?, doodle? }
-//                               slot moves it; doodle is its crayon scribble.
+//   GET  /api/rsvp?id=…&card_key=…  → your own card's every field, to edit it
+//   PATCH /api/rsvp           → change your own card  { id, key, slot?, doodle?, card? }
+//                               slot moves it; doodle is its crayon scribble;
+//                               card is the form's fields again (as for POST),
+//                               to edit what you filed.
 // Needs a D1 database bound to the Pages project as `DB`.
 
 import { PARTY } from "../_party.js";
@@ -96,7 +99,16 @@ export async function onRequestGet({ env, request }) {
   const d1 = await db(env);
   if (!d1) return json({ error: NO_DB }, 503);
 
-  const key = new URL(request.url).searchParams.get("key");
+  const params = new URL(request.url).searchParams;
+  // Your own card, everything on it, for editing (only with its edit key).
+  if (params.has("card_key")) {
+    const card = await d1
+      .prepare(`select name, guests, ${Object.keys(TEXT_FIELDS).join(", ")} from rsvps where id = ? and edit_key = ? and party = ?`)
+      .bind(Number(params.get("id")), params.get("card_key"), PARTY)
+      .first();
+    return card ? json({ card }) : json({ error: "That isn't your card." }, 403);
+  }
+  const key = params.get("key");
   const admin = Boolean(env.ADMIN_KEY) && key === env.ADMIN_KEY;
   if (key && !admin) return json({ error: "Wrong key." }, 403);
 
@@ -120,23 +132,11 @@ export async function onRequestPost({ env, request, waitUntil }) {
     return json({ error: "Expected JSON." }, 400);
   }
 
-  const name = String(body?.name ?? "").trim();
   const declined = body?.declined === true;
-  const guests = declined ? 0 : Number(body?.guests ?? 0);
-  if (!name || name.length > 80) return json({ error: "Please enter a name (80 characters max)." }, 400);
-  if (!Number.isInteger(guests) || guests < 0 || guests > 10) return json({ error: "Guests must be 0–10." }, 400);
-
-  const columns = ["party", "name", "guests"];
-  const values = [PARTY, name, guests];
-  for (const [column, max] of Object.entries(TEXT_FIELDS)) {
-    const value = String(body?.[column] ?? "").trim();
-    if (value.length > max) return json({ error: `${column} is too long (${max} characters max).` }, 400);
-    columns.push(column);
-    values.push(value || null);
-  }
-
-  const email = values[columns.indexOf("email")];
-  if (email && !/^\S+@\S+\.\S+$/.test(email)) return json({ error: "That email doesn't look right." }, 400);
+  const card = readCard(body, declined);
+  if (card.error) return json({ error: card.error }, 400);
+  const columns = ["party", ...card.columns];
+  const values = [PARTY, ...card.values];
 
   const { n } = await d1.prepare("select count(*) as n from rsvps where party = ?").bind(PARTY).first();
   if (n >= MAX_PER_PARTY) return json({ error: "The guest list is full." }, 429);
@@ -180,6 +180,25 @@ async function tellHosts(env, d1) {
   }
 }
 
+// The form's fields, checked: { columns, values } ready to store, or { error }.
+function readCard(body, declined = false) {
+  const name = String(body?.name ?? "").trim();
+  const guests = declined ? 0 : Number(body?.guests ?? 0);
+  if (!name || name.length > 80) return { error: "Please enter a name (80 characters max)." };
+  if (!Number.isInteger(guests) || guests < 0 || guests > 10) return { error: "Guests must be 0–10." };
+  const columns = ["name", "guests"];
+  const values = [name, guests];
+  for (const [column, max] of Object.entries(TEXT_FIELDS)) {
+    const value = String(body?.[column] ?? "").trim();
+    if (value.length > max) return { error: `${column} is too long (${max} characters max).` };
+    columns.push(column);
+    values.push(value || null);
+  }
+  const email = values[columns.indexOf("email")];
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) return { error: "That email doesn't look right." };
+  return { columns, values };
+}
+
 export async function onRequestPatch({ env, request }) {
   const d1 = await db(env);
   if (!d1) return json({ error: NO_DB }, 503);
@@ -199,6 +218,15 @@ export async function onRequestPatch({ env, request }) {
     .bind(id, key, PARTY)
     .first();
   if (!mine) return json({ error: "That isn't your card." }, 403);
+
+  if (body.card !== undefined) {
+    const card = readCard(body.card);
+    if (card.error) return json({ error: card.error }, 400);
+    await d1
+      .prepare(`update rsvps set ${card.columns.map((c) => `${c} = ?`).join(", ")} where id = ?`)
+      .bind(...card.values, id)
+      .run();
+  }
 
   if (body.doodle !== undefined) {
     const doodle = cleanDoodle(body.doodle);

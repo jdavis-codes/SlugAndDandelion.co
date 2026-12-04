@@ -101,7 +101,7 @@ main {
 
 .card {
   margin: -6px 12px 0;
-  padding: 34px 0 0;
+  padding: 14px 0 0;
   background: var(--card) url("assets/paper-card.webp?v=__ASSET_VERSION__") 0 0 / 400px auto;
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
 }
@@ -493,6 +493,22 @@ body.crayon-held .timecard.mine { translate: 0 calc(-136 * var(--u)); }
 
 /* Cards you filed can be dragged to another pocket. */
 .timecard.mine { border-top-color: #1f5fd6; cursor: grab; touch-action: none; }
+
+/* "Edit" on your own card, once it's popped up: just above the pocket's lip. */
+.timecard .card-edit {
+  position: absolute;
+  right: calc(10 * var(--u));
+  top: calc(148 * var(--u));
+  z-index: 2;
+  display: none;
+  width: auto;
+  padding: calc(3.5 * var(--u)) calc(9 * var(--u)) calc(2.5 * var(--u));
+  border-width: calc(1.5 * var(--u));
+  font-size: calc(9 * var(--u));
+  cursor: pointer;
+}
+.timecard.mine.out .card-edit { display: block; }
+body.crayon-open .card-edit, body.crayon-held .card-edit { display: none !important; } /* (drawing, not editing) */
 .timecard.lifted { visibility: hidden; }
 .slot.target .slot-number { color: #ffd84d; }
 

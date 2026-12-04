@@ -222,6 +222,17 @@
       card.append(ink);
     }
     card.append(head, memo);
+    if (myCards.has(rsvp.id)) {
+      // Popped up, your own card offers to be edited (see startEditing).
+      const editButton = el("button", "card-edit", "Edit");
+      editButton.type = "button";
+      editButton.addEventListener("pointerdown", (event) => event.stopPropagation()); // not a drag
+      editButton.addEventListener("click", (event) => {
+        event.stopPropagation(); // nor a tap on the rack
+        startEditing(rsvp.id);
+      });
+      card.append(editButton);
+    }
     card.rsvp = rsvp;
     if (!Array.isArray(rsvp.strokes)) rsvp.strokes = parseDoodle(rsvp.doodle);
     paintDoodle(card);
@@ -893,6 +904,90 @@
     }
   });
 
+  // ── Editing a card you filed ───────────────────────────────────────────────
+  // "Edit" on your own card puts it back in the form, where Sign & RSVP
+  // becomes Save. Only this browser can, with the card's private key.
+  let editing = null; // { id, key, tucked } while editing
+  const cancelEditButton = document.getElementById("cancel-edit");
+
+  async function startEditing(id) {
+    const key = myCards.get(id);
+    let card;
+    try {
+      const resp = await fetch(`/api/rsvp?id=${id}&card_key=${encodeURIComponent(key)}`, { cache: "no-store" });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error);
+      card = data.card;
+    } catch (err) {
+      return; // (not ours after all, or offline: nothing to edit)
+    }
+    popOut(null);
+    editing = { id, key, tucked: form.hidden };
+    for (const [name, value] of Object.entries(card)) if (fields[name]) fields[name].value = value ?? "";
+    fields.guests.value = String(card.guests || 0);
+    sayGuests();
+    signatureEl.textContent = card.name;
+    button.textContent = "Save";
+    declineButton.hidden = true;
+    cancelEditButton.hidden = false;
+    setStatus("Editing your card.");
+    filedEl.hidden = true;
+    form.hidden = false;
+    document.querySelector(".sleeve").scrollIntoView({ block: "start", behavior: reducedMotion() ? "instant" : "smooth" });
+    fields.name.focus({ preventScroll: true });
+  }
+
+  function stopEditing() {
+    const was = editing;
+    editing = null;
+    button.textContent = "Sign & RSVP";
+    declineButton.hidden = false;
+    cancelEditButton.hidden = true;
+    form.reset();
+    stampDate();
+    signatureEl.textContent = "";
+    setStatus("");
+    return was;
+  }
+
+  cancelEditButton.addEventListener("click", () => {
+    const was = stopEditing();
+    if (was.tucked) {
+      form.hidden = true;
+      filedEl.hidden = false;
+    }
+  });
+
+  async function saveEdit() {
+    button.disabled = true;
+    setStatus("Saving…");
+    try {
+      const resp = await fetch("/api/rsvp", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: editing.id, key: editing.key, card: cardFields() }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.error || "Something went wrong.");
+      const { id } = stopEditing();
+      sfx("punch");
+      // Back in the envelope, and the card, changed, pops up in its pocket.
+      form.hidden = true;
+      filedEl.hidden = false;
+      await loadList();
+      const card = listEl.querySelector(`.timecard[data-id="${id}"]`);
+      if (card) {
+        card.closest(".slot").scrollIntoView({ block: "center", behavior: reducedMotion() ? "instant" : "smooth" });
+        await wait(reducedMotion() ? 0 : 500);
+        popOut(card);
+      }
+    } catch (err) {
+      setStatus(err.message || "Something went wrong. Try again?", true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     filedEl.querySelector(".visually-hidden").textContent = "Your attendance has been recorded.";
@@ -908,6 +1003,7 @@
       fields.email.focus();
       return;
     }
+    if (editing) return saveEdit();
     button.disabled = true;
     setStatus("Filing…");
     try {
