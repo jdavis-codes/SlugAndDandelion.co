@@ -255,6 +255,10 @@ To add a channel, write its send function (returning `[{ to, ok, status, detail 
 
 ---
 
+### Declining (2026-12)
+
+**Regretfully decline**, under Sign & RSVP, stamps the card NEXT TIME! XOXO and tucks it back in the envelope instead of filing it in the rack. It's saved as an RSVP with `declined = 1` and no pocket: off the rack and out of the headcount, the hosts still get a notice ("Name can't make it · 7 total"), Slug Central lists it struck through with a "Can't make it" tag, and email blasts skip it.
+
 ### Paper and wall textures (2026-12)
 
 The paper surfaces and the wall are photographs from Unsplash (free under the Unsplash License), cropped and made to repeat:

@@ -46,6 +46,8 @@
             </div>
             <div class="card-drawer">
             <form class="card" id="rsvp-form" novalidate>
+                <!-- Stamped across the card when you decline (js/rsvp.js). -->
+                <div class="regrets" aria-hidden="true"><span>Next time!</span><span>XOXO</span></div>
                 <div class="logo" aria-hidden="true"></div>
 
                 <div class="fields">
@@ -99,6 +101,7 @@
                     <div class="signature" id="signature" aria-hidden="true"></div>
                     <div class="sign-caption">Employee's Signature</div>
                     <button type="submit">Sign &amp; RSVP</button>
+                    <button type="button" id="decline" class="decline">Regretfully decline</button>
                     <p id="rsvp-status" role="status" aria-live="polite"></p>
                 </div>
 

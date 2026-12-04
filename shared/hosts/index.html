@@ -48,6 +48,8 @@
         #rsvps li { padding: 12px 0; border-top: 1px solid var(--line); }
         #rsvps li:first-child { padding-top: 0; border-top: 0; }
         #rsvps li:last-child { padding-bottom: 0; }
+        #rsvps li.declined b { color: var(--soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+        .tag { margin-left: 6px; padding: 1px 6px; font-size: 0.75rem; font-weight: 600; color: var(--bad); border: 1px solid currentColor; border-radius: 4px; white-space: nowrap; }
         .who { display: flex; justify-content: space-between; gap: 12px; }
         .who b { overflow-wrap: anywhere; }
         .who time { flex: none; color: var(--soft); font-size: 0.8rem; white-space: nowrap; }
@@ -390,10 +392,12 @@
         }
 
         const rsvps = data.rsvps.slice().sort((a, b) => b.id - a.id); // newest first
-        const guests = rsvps.reduce((n, r) => n + (r.guests || 0), 0);
+        const coming = rsvps.filter((r) => !r.declined);
+        const regrets = rsvps.length - coming.length;
+        const guests = coming.reduce((n, r) => n + (r.guests || 0), 0);
         $("headcount").textContent = data.headcount;
         $("headcount-word").textContent = data.headcount === 1 ? "person coming" : "people coming";
-        $("breakdown").textContent = `${plural(rsvps.length, "RSVP", "RSVPs")}${guests ? ` + ${plural(guests, "guest", "guests")}` : ""}`;
+        $("breakdown").textContent = `${plural(coming.length, "RSVP", "RSVPs")}${guests ? ` + ${plural(guests, "guest", "guests")}` : ""}${regrets ? ` · ${regrets} can't make it` : ""}`;
 
         const list = $("rsvps");
         list.replaceChildren();
@@ -401,7 +405,13 @@
         for (const r of rsvps) {
           const li = el("li");
           const who = el("div", null, "who");
-          who.append(el("b", r.guests ? `${r.name} +${r.guests}` : r.name));
+          const name = el("span");
+          name.append(el("b", r.guests && !r.declined ? `${r.name} +${r.guests}` : r.name));
+          if (r.declined) {
+            li.classList.add("declined");
+            name.append(el("span", "Can't make it", "tag"));
+          }
+          who.append(name);
           const when = el("time", filedAt(r.created_at));
           when.dateTime = `${String(r.created_at).replace(" ", "T")}Z`;
           who.append(when);
@@ -490,6 +500,7 @@
           const resp = await fetch(`/api/rsvp?key=${encodeURIComponent($("key").value.trim())}`, { cache: "no-store" });
           const seen = new Set();
           for (const r of (await resp.json()).rsvps || []) {
+            if (r.declined) continue; // blasts go to those coming
             const email = (r.email || "").trim();
             if (!/^\S+@\S+\.\S+$/.test(email) || seen.has(email.toLowerCase())) continue;
             seen.add(email.toLowerCase());

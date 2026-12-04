@@ -780,8 +780,65 @@
     signatureEl.textContent = fields.name.value;
   });
 
+  // What's on the card, as the API wants it.
+  const cardFields = () => ({
+    name: fields.name.value.trim(),
+    guests: Number(fields.guests.value) || 0,
+    position: fields.position.value,
+    dept: fields.dept.value,
+    fav_color: fields.fav_color.value,
+    birthday: fields.birthday.value,
+    message: fields.message.value,
+    boss_message: fields.boss_message.value,
+    email: fields.email.value,
+    phone: fields.phone.value,
+  });
+
+  // "Regretfully decline": the card is stamped NEXT TIME! XOXO and tucked
+  // back in the envelope. It goes to the hosts, but not into the rack.
+  const declineButton = document.getElementById("decline");
+  declineButton.addEventListener("click", async () => {
+    if (!fields.name.value.trim()) {
+      setStatus("Name is required for our records.", true);
+      fields.name.focus();
+      return;
+    }
+    button.disabled = declineButton.disabled = true;
+    setStatus("");
+    try {
+      const resp = await fetch("/api/rsvp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...cardFields(), declined: true }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.error || "Something went wrong.");
+      form.classList.add("declined");
+      form.querySelector(".regrets").scrollIntoView({ block: "center", behavior: reducedMotion() ? "instant" : "smooth" });
+      sfx("punch");
+      await wait(1900); // long enough to read it
+      if (!reducedMotion()) {
+        const out = form.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-40px)" }], { duration: 450, easing: "ease-in" });
+        sfx("slide");
+        await out.finished;
+      }
+      form.classList.remove("declined");
+      form.reset();
+      stampDate();
+      signatureEl.textContent = "";
+      form.hidden = true;
+      filedEl.hidden = false;
+      filedEl.querySelector(".visually-hidden").textContent = "Your regrets have been recorded.";
+    } catch (err) {
+      setStatus(err.message || "Something went wrong. Try again?", true);
+    } finally {
+      button.disabled = declineButton.disabled = false;
+    }
+  });
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    filedEl.querySelector(".visually-hidden").textContent = "Your attendance has been recorded.";
     const name = fields.name.value.trim();
     if (!name) {
       setStatus("Name is required for our records.", true);
@@ -800,18 +857,7 @@
       const resp = await fetch("/api/rsvp", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          name,
-          guests: Number(fields.guests.value) || 0,
-          position: fields.position.value,
-          dept: fields.dept.value,
-          fav_color: fields.fav_color.value,
-          birthday: fields.birthday.value,
-          message: fields.message.value,
-          boss_message: fields.boss_message.value,
-          email: fields.email.value,
-          phone: fields.phone.value,
-        }),
+        body: JSON.stringify(cardFields()),
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.error || "Something went wrong.");

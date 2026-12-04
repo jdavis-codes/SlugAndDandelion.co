@@ -4,6 +4,9 @@
 //   POST /api/rsvp            → add an RSVP; it lands in a random free pocket.
 //                               Returns its id, pocket and a private edit key,
 //                               and tells the hosts (see ../_rsvp_notices.js).
+//                               With { declined: true } it's a "can't make it":
+//                               kept for the hosts, but no pocket, no card on
+//                               the rack and not in the headcount.
 //   PATCH /api/rsvp           → change your own card  { id, key, slot?, doodle? }
 //                               slot moves it; doodle is its crayon scribble.
 // Needs a D1 database bound to the Pages project as `DB`.
@@ -47,13 +50,14 @@ async function migrate(d1) {
   const existing = new Set(results.map((c) => c.name));
   // slot: which rack pocket the card sits in. edit_key: lets its owner move it.
   // notified_at: when the hosts were messaged about it (see ../_rsvp_notices.js).
-  const columns = { ...Object.fromEntries(Object.keys(TEXT_FIELDS).map((c) => [c, "text"])), slot: "integer", edit_key: "text", doodle: "text", notified_at: "text", notify_claim: "integer" };
+  // declined: 1 for a "can't make it" (no pocket, not counted).
+  const columns = { ...Object.fromEntries(Object.keys(TEXT_FIELDS).map((c) => [c, "text"])), slot: "integer", edit_key: "text", doodle: "text", notified_at: "text", notify_claim: "integer", declined: "integer" };
   for (const [column, type] of Object.entries(columns)) {
     if (!existing.has(column)) await d1.prepare(`alter table rsvps add column ${column} ${type}`).run();
   }
 
   // Cards filed before pockets were tracked take the first free pockets, in order.
-  const loose = await d1.prepare("select id, party from rsvps where slot is null order by id").all();
+  const loose = await d1.prepare("select id, party from rsvps where slot is null and not coalesce(declined, 0) order by id").all();
   for (const row of loose.results) {
     const taken = await takenSlots(d1, row.party);
     let slot = 1;
@@ -97,10 +101,11 @@ export async function onRequestGet({ env, request }) {
   if (key && !admin) return json({ error: "Wrong key." }, 403);
 
   const { results } = await d1
-    .prepare(`select ${admin ? "*" : PUBLIC_COLUMNS} from rsvps where party = ? order by slot`)
+    // The hosts see the "can't make it"s too; the rack doesn't.
+    .prepare(`select ${admin ? "*" : PUBLIC_COLUMNS} from rsvps where party = ? ${admin ? "" : "and not coalesce(declined, 0)"} order by slot`)
     .bind(PARTY)
     .all();
-  const headcount = results.reduce((sum, r) => sum + 1 + r.guests, 0);
+  const headcount = results.reduce((sum, r) => sum + (r.declined ? 0 : 1 + r.guests), 0);
   return json({ party: PARTY, headcount, rsvps: results });
 }
 
@@ -116,7 +121,8 @@ export async function onRequestPost({ env, request, waitUntil }) {
   }
 
   const name = String(body?.name ?? "").trim();
-  const guests = Number(body?.guests ?? 0);
+  const declined = body?.declined === true;
+  const guests = declined ? 0 : Number(body?.guests ?? 0);
   if (!name || name.length > 80) return json({ error: "Please enter a name (80 characters max)." }, 400);
   if (!Number.isInteger(guests) || guests < 0 || guests > 10) return json({ error: "Guests must be 0–10." }, 400);
 
@@ -134,6 +140,16 @@ export async function onRequestPost({ env, request, waitUntil }) {
 
   const { n } = await d1.prepare("select count(*) as n from rsvps where party = ?").bind(PARTY).first();
   if (n >= MAX_PER_PARTY) return json({ error: "The guest list is full." }, 429);
+
+  // Can't make it: filed away for the hosts, with no pocket and no card.
+  if (declined) {
+    const row = await d1
+      .prepare(`insert into rsvps (${columns.join(", ")}, declined) values (${columns.map(() => "?").join(", ")}, 1) returning id`)
+      .bind(...values)
+      .first();
+    waitUntil(tellHosts(env, d1));
+    return json({ ok: true, id: row.id, declined: true }, 201);
+  }
 
   // Two people filing at once can pick the same pocket; the unique index
   // refuses the second, which then just picks again.
