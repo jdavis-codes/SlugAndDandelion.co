@@ -51,7 +51,7 @@ export function describe(rsvp, headcount) {
   return {
     // Who, with their guests, and the new headcount, up front: a locked
     // phone shows only the first line.
-    title: `${rsvp.name}${guests} RSVP'd · headcount ${headcount}`,
+    title: `${rsvp.name}${guests} RSVP'd · ${headcount} total`,
     // Then their message to the host, so it shows on a locked phone too.
     body: [rsvp.message && `“${String(rsvp.message).trim()}”`, role].filter(Boolean).join("\n"),
     fields: [
