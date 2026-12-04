@@ -1,0 +1,895 @@
+:root {
+  --desk: #b2b7a8;
+  --sleeve: #d8d2bd;
+  --sleeve-edge: #c4bda6;
+  --card: #f0eee9;
+  --ink: #1b1d2a;
+  --ink-soft: #3a4048;
+  --error: #9c1f1f;
+  --type: "Special Elite", "Courier New", Courier, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html {
+  overflow-x: clip; /* nothing may widen the page on phones */
+  /* The wall and every paper surface are photographs (assets/wall.webp,
+     assets/paper-*.webp); the flat colours underneath are only fallbacks. */
+  background: var(--desk) url("assets/wall.webp?v=__ASSET_VERSION__") 0 0 / 500px auto;
+}
+
+body {
+  position: relative; /* things parked at the foot of the page are placed in it */
+  margin: 0;
+  overflow-x: clip;
+  color: var(--ink);
+  font: 16px/1.3 var(--type);
+  /* keeps Safari from re-weighting text while things animate nearby */
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Everything that scrolls: the wall (its texture and drawings), the content,
+   and the boxes' hiding places at its foot. */
+.page {
+  position: relative;
+  min-height: 100%;
+  background: var(--desk) url("assets/wall.webp?v=__ASSET_VERSION__") 0 0 / 500px auto;
+}
+
+main {
+  position: relative;
+  z-index: 1; /* above the wall scribbles */
+  /* Phone width on every screen: wall scribbles are shared in real pixels
+     from the centre line, so the content must sit in the same place for
+     everyone. A wider screen just shows more wall either side. */
+  max-width: 390px;
+  margin: 0 auto;
+  padding: 28px 16px 72px;
+}
+
+.logo {
+  width: 124px;
+  aspect-ratio: 114.77 / 63.75;
+  margin: 0 auto;
+  background: currentColor;
+  -webkit-mask: url("assets/logo.svg?v=__ASSET_VERSION__") center / contain no-repeat;
+  mask: url("assets/logo.svg?v=__ASSET_VERSION__") center / contain no-repeat;
+}
+
+/* ── Envelope front ─────────────────────────────────────────────────────── */
+
+.sleeve {
+  position: relative;
+  z-index: 1;
+  padding: 26px 18px 30px;
+  background: var(--sleeve) url("assets/paper-sleeve.webp?v=__ASSET_VERSION__") 0 0 / 400px auto;
+  border-radius: 22px 22px 3px 3px;
+  box-shadow: 0 1px 0 var(--sleeve-edge), 0 8px 14px rgba(0, 0, 0, 0.35);
+  color: var(--ink-soft);
+  font-weight: bold;
+  text-align: center;
+  container-type: inline-size; /* so the title can scale to its width */
+}
+
+.sleeve .logo { width: 170px; color: var(--ink); }
+
+.sleeve h1 {
+  margin: 20px 0 22px;
+  /* One line, underlined, scaled to span nearly the envelope's full width
+     (the title is about 11.7 times as wide as its font size). */
+  font-size: 8.2cqi;
+  font-weight: bold;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.sleeve p {
+  margin: 0 auto 18px;
+  max-width: 17em;
+  font-size: clamp(1.05rem, 5.2vw, 1.35rem);
+  line-height: 1.05;
+}
+
+.sleeve p:last-child { margin-bottom: 0; }
+.sleeve a { color: inherit; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.sleeve a:hover { color: var(--ink); }
+
+/* ── Card ───────────────────────────────────────────────────────────────── */
+
+.card {
+  margin: -6px 12px 0;
+  padding: 34px 0 0;
+  background: var(--card) url("assets/paper-card.webp?v=__ASSET_VERSION__") 0 0 / 400px auto;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 16px 6px;
+  padding: 22px 18px 26px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.fields label {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.f-date { grid-column: span 8; }
+.f-name { grid-column: span 12; }
+.f-position { grid-column: span 11; }
+.f-dept { grid-column: span 9; }
+.f-color { grid-column: span 10; }
+.f-birthday { grid-column: span 10; }
+.f-wide { grid-column: 1 / -1; }
+
+.fields input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 0 2px 1px;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  /* 16px keeps iOS from zooming the page on focus */
+  font: 16px/1.1 var(--type);
+}
+
+.fields input:focus { outline: 0; background: rgba(27, 29, 42, 0.08); }
+.fields input[readonly] { pointer-events: none; }
+
+.memo {
+  margin-top: 5px;
+  padding: 12px 18px 16px;
+  border-top: 2px solid var(--ink);
+  font-size: 0.93rem;
+}
+
+.memo p { margin: 0; }
+.memo .attire { margin-top: 20px; padding: 0 8px; text-align: center; }
+
+/* "I am bringing [n] guests": a number typed on a short rule, like the fields above. */
+.guests {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 14px 18px;
+  font-size: 0.93rem;
+}
+
+.guests select {
+  width: 3.2em;
+  height: 1.6em;
+  padding: 0.35em 16px 0 6px; /* down onto the line, level with the words beside it */
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  /* a small typed caret, since the browser's own is hidden */
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231b1d2a' stroke-width='1.6'/%3E%3C/svg%3E") right 2px center / 9px auto no-repeat;
+  color: var(--ink);
+  font: 16px/1.1 var(--type); /* 16px keeps iOS from zooming the page on focus */
+  text-align: center;
+  cursor: pointer;
+}
+
+.guests select:focus { outline: 0; background-color: rgba(27, 29, 42, 0.08); }
+
+.memos { padding: 16px 18px 4px; }
+.memos label { display: block; margin-bottom: 14px; font-size: 0.9rem; }
+.hint { color: var(--ink-soft); font-size: 0.8rem; }
+
+/* Ruled lines, one per row of typing. */
+.memos textarea {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  resize: none;
+  background: repeating-linear-gradient(transparent 0 26px, var(--ink) 26px 28px);
+  color: var(--ink);
+  font: 16px/28px var(--type);
+}
+
+.memos textarea:focus { outline: 0; background-color: rgba(27, 29, 42, 0.08); }
+
+.certify {
+  margin: 0;
+  padding: 18px 60px 0;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* As much paper below the button as either side of it. */
+.sign { padding: 0 18px 18px; text-align: right; }
+
+.signature {
+  width: 68%;
+  height: 52px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-bottom: 2px solid var(--ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: center;
+  font: 1.25rem/58px "Homemade Apple", cursive;
+}
+
+.sign-caption {
+  width: 68%;
+  margin: 6px 0 18px auto;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+button {
+  width: 100%;
+  padding: 13px 12px 9px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--card);
+  font: 1.05rem/1 var(--type);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+button:hover { background: transparent; color: var(--ink); }
+
+/* "Regretfully decline": the quieter of the two. */
+button.decline {
+  margin-top: 10px;
+  padding: 9px 12px 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button.decline:hover { border-color: var(--ink); color: var(--ink); text-decoration: none; }
+
+/* The rubber stamp for a decline: red ink, slapped on at an angle, across
+   the signature, where you are looking when you decline. */
+.card { position: relative; }
+.regrets {
+  position: absolute;
+  left: 50%;
+  bottom: 120px;
+  z-index: 2;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 22px 8px;
+  border: 5px double #c22d2d;
+  border-radius: 10px;
+  color: #c22d2d;
+  font: 2.3rem/1.05 var(--type);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.86;
+  mix-blend-mode: multiply; /* the paper shows through the ink */
+  translate: -50% 0;
+  rotate: -14deg;
+  pointer-events: none;
+}
+.regrets span + span { font-size: 1.6rem; letter-spacing: 0.3em; }
+.card.declined .regrets { display: flex; animation: stamp 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@keyframes stamp {
+  from { scale: 1.9; opacity: 0; }
+  to { scale: 1; opacity: 0.86; }
+}
+@media (prefers-reduced-motion: reduce) { .card.declined .regrets { animation: none; } }
+
+/* On the time card the clock stamps, sized in the card's own units. */
+.timecard .regrets {
+  top: calc(66 * var(--u));
+  bottom: auto;
+  padding: calc(5 * var(--u)) calc(11 * var(--u)) calc(4 * var(--u));
+  border-width: calc(3 * var(--u));
+  border-radius: calc(5 * var(--u));
+  font-size: calc(21 * var(--u));
+}
+.timecard .regrets span + span { font-size: calc(15 * var(--u)); }
+.timecard.declined .regrets { display: flex; } /* (no slap: it comes out of the clock already stamped) */
+
+/* A lipstick kiss: on the time card after it's stamped, with a bounce. */
+.kiss {
+  position: absolute;
+  z-index: 3;
+  display: none;
+  width: 96px;
+  aspect-ratio: 1492 / 1080;
+  right: 18px;
+  bottom: 196px; /* beside the stamp, clear of the buttons */
+  background: url("assets/kiss.webp?v=__ASSET_VERSION__") center / contain no-repeat;
+  rotate: -16deg;
+  opacity: 0.92;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.card.declined .kiss { display: block; }
+.timecard .kiss { width: calc(64 * var(--u)); right: calc(12 * var(--u)); bottom: calc(22 * var(--u)); }
+.timecard.kissed .kiss { display: block; animation: kiss 700ms cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes kiss {
+  0% { scale: 2.4; opacity: 0; }
+  45% { scale: 0.86; opacity: 0.92; }
+  70% { scale: 1.08; }
+  100% { scale: 1; opacity: 0.92; }
+}
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+button:disabled { opacity: 0.6; cursor: wait; }
+
+#rsvp-status { margin: 12px 0 0; text-align: center; }
+#rsvp-status:empty { display: none; } /* no room kept for a message that isn't there */
+#rsvp-status.error { color: var(--error); }
+
+/* ── Time card rack ─────────────────────────────────────────────────────── */
+/* The rack is one product photo with 24 pockets. js/rsvp.js knows where each
+   pocket sits in it (position, slant and size) and lays a slot over each one.
+   Past 24 RSVPs the photo is split at the middle and spare pockets are added
+   there. Sizes are in --u, one pixel of the 292px-wide source photo. */
+
+.attendance { position: relative; margin-top: 44px; }
+
+
+.rack {
+  width: min(100%, 340px);
+  margin: 0 auto;
+  container-type: inline-size;
+}
+
+.rack-inner {
+  --u: calc(100cqw / 292);
+  --extra: 0; /* height of the spare pockets, in source px */
+  position: relative;
+  height: calc((1442 + var(--extra)) * var(--u));
+  /* headroom for the top card to pop out into */
+  margin-top: calc(92 * var(--u));
+}
+
+.rack-photo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(1442 * var(--u));
+  background: url("assets/rack.webp?v=__ASSET_VERSION__") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.4));
+}
+
+.rack-photo[hidden] { display: none; }
+
+.rack-tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(44.5 * var(--u));
+  transform-origin: 0 0;
+  background: url("assets/rack-tile.png?v=__ASSET_VERSION__") center / 100% 100% no-repeat;
+}
+
+#guest-list { list-style: none; margin: 0; padding: 0; }
+
+/* Each slot is a flat 292 x 45 box that js/rsvp.js shears onto its pocket. */
+.slot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(45 * var(--u));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* A card sits in .well; .pocket-front, drawn over it, is the rack photo
+   again showing only what is in front of and below the pocket's lip, so the
+   card looks tucked in however far it is pushed in or pulled out. */
+.well {
+  position: absolute;
+  inset: 0;
+}
+
+/* Exactly as big as the part of a card that can be in the pocket (a card is
+   about 4.5 pockets tall), and cropped to that box, so nothing reaches past
+   the page: iOS zooms the whole page out to fit anything that does. */
+.pocket-front {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 80%; /* the card is 26–223 of the pocket's 292 */
+  height: 520%;
+  overflow: hidden;
+  /* Below the lip, which steps down at the number tab. */
+  clip-path: polygon(0 0.21%, 38.6% 0.21%, 38.4% 8.85%, 100% 8.85%, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+
+.pocket-front > div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(292 * var(--u));
+  height: calc(1442 * var(--u));
+  transform-origin: 0 0;
+  background: url("assets/rack.webp?v=__ASSET_VERSION__") 0 0 / 100% 100% no-repeat;
+}
+
+.slot-number {
+  position: absolute;
+  left: calc(24 * var(--u));
+  top: calc(13 * var(--u));
+  width: calc(52 * var(--u));
+  color: #d9d6cf;
+  font-size: calc(13 * var(--u));
+  line-height: calc(20 * var(--u));
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* A full-length card. At rest only its top shows above the lip; .out pops it
+   straight up so the message to the boss can be read. */
+.timecard {
+  position: absolute;
+  left: calc((26 + var(--nudge, 0)) * var(--u));
+  top: calc(-13 * var(--u));
+  width: calc(197 * var(--u)); /* tucked 9 in from the pocket's left wall */
+  height: calc(210 * var(--u));
+  pointer-events: auto;
+  padding: calc(2 * var(--u)) calc(6 * var(--u)) 0;
+  background: var(--card) url("assets/paper-card.webp?v=__ASSET_VERSION__") 0 0 / 260px auto;
+  border-top: calc(3 * var(--u)) solid #b9382f;
+  box-shadow: 0 0 calc(3 * var(--u)) rgba(0, 0, 0, 0.5);
+  /* Popping out slides the card along its slot's own slanted axis. */
+  translate: 0 0;
+  transition: translate 900ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out;
+  /* Its own small layer, so Safari keeps drawing its text while it moves. */
+  will-change: translate;
+  color: var(--ink);
+  /* Any card pops up when tapped, but only your own looks like it does
+     something (it can be dragged; see .timecard.mine). */
+}
+
+/* Set outright, not through a variable: Safari doesn't always notice a
+   changed variable on an element with its own layer. */
+/* Your own card also stands up while the crayons are out, ready to draw on. */
+.timecard.out,
+body.crayon-open .timecard.mine,
+body.crayon-held .timecard.mine { translate: 0 calc(-136 * var(--u)); }
+
+.doodle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+
+/* Cards you filed can be dragged to another pocket. */
+.timecard.mine { border-top-color: #1f5fd6; cursor: grab; touch-action: none; }
+.timecard.lifted { visibility: hidden; }
+.slot.target .slot-number { color: #ffd84d; }
+
+/* Dragging over the rack must never select text. */
+.rack, body.dragging { user-select: none; -webkit-user-select: none; }
+
+.drag-card {
+  position: fixed;
+  z-index: 30;
+  transform-origin: 0 0;
+  translate: none;
+  transition: none;
+  pointer-events: none;
+  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.4);
+}
+.timecard:focus-visible { outline: calc(2 * var(--u)) solid var(--ink); outline-offset: calc(-2 * var(--u)); }
+
+/* A freshly filed card stays hidden until the filing animation flies it in. */
+.timecard.pre { opacity: 0; }
+
+.timecard-head {
+  height: calc(31 * var(--u));
+  padding-left: calc(64 * var(--u));
+  white-space: nowrap;
+}
+
+.timecard-head span { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* The time clock's stamp: when the RSVP was filed, in faded purple ink,
+   its two lines level with the name and the position beside it. */
+.timecard-stamp {
+  position: absolute;
+  left: calc(9 * var(--u));
+  top: calc(2 * var(--u));
+  color: #5d3f8f;
+  font: calc(8.5 * var(--u)) "OCR A Std", "Courier New", Courier, monospace;
+  letter-spacing: 0.04em;
+  opacity: 0.82;
+  text-shadow: 0 0 calc(0.6 * var(--u)) rgba(93, 63, 143, 0.6);
+  pointer-events: none;
+}
+
+.timecard-stamp span { display: block; }
+.timecard-stamp span:first-child { line-height: calc(14 * var(--u)); } /* the name's line */
+.timecard-stamp span:last-child { line-height: calc(10 * var(--u)); } /* the position's line */
+.timecard-name { font-size: calc(12.5 * var(--u)); line-height: calc(14 * var(--u)); }
+/* Small enough that a long position and department fit on two lines in the
+   strip of card that shows above the pocket's lip; past that it is cut short. */
+.timecard-head .timecard-role {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: calc(7 * var(--u));
+  line-height: calc(7.2 * var(--u));
+  color: var(--ink-soft);
+}
+
+.timecard-memo {
+  padding: calc(9 * var(--u)) calc(8 * var(--u)) 0;
+  border-top: calc(1.5 * var(--u)) solid var(--ink);
+}
+
+.memo-text {
+  display: block;
+  max-height: calc(105 * var(--u)); /* seven lines: the longest message allowed */
+  overflow: hidden;
+  font-size: calc(11.5 * var(--u));
+  line-height: calc(15 * var(--u));
+  overflow-wrap: anywhere;
+}
+
+/* ── Filing animation ───────────────────────────────────────────────────── */
+/* On RSVP the paper card tips back in 3D and dissolves while its time card
+   flies to the rack and slides down into the pocket (js/rsvp.js sets the
+   transforms); then the rack rises to the top. */
+
+.card[hidden] { display: none; }
+
+.card-ghost {
+  position: fixed;
+  z-index: 10;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    transform var(--fly, 700ms) cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 320ms ease-out;
+}
+
+/* Overshoots past the top and settles: the firm bounce. */
+.attendance.rising { transition: transform 800ms cubic-bezier(0.3, 1.55, 0.5, 1); }
+
+/* "File another card": the new card and the rack glide into place. */
+.card.sliding, .attendance.sliding { transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1); }
+
+#filed { margin: 0; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* "Fill new RSVP": the card's foot, poking out from under the envelope.
+   Pulling it slides the whole card down out of the envelope (js/rsvp.js). */
+.card-peek,
+.card-peek:hover {
+  position: relative;
+  display: block;
+  width: calc(100% - 24px);
+  height: 46px;
+  margin: -6px 12px 0;
+  padding: 18px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--card) url("assets/paper-card.webp?v=__ASSET_VERSION__") 0 0 / 400px auto;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
+  color: var(--ink);
+  font: 0.95rem/1 var(--type);
+  letter-spacing: 0.04em;
+  text-transform: none;
+  cursor: pointer;
+  transition: translate 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.card-peek::after { content: " ↓"; }
+.card-peek:hover { translate: 0 4px; } /* a little tug */
+.card-peek:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+.card-drawer { position: relative; }
+.card-drawer.pulling { overflow: hidden; } /* the envelope's edge, while it comes out */
+
+.text-button {
+  display: block;
+  width: auto;
+  margin: 6px auto 0;
+  padding: 2px 0 0;
+  border: 0;
+  border-bottom: 2px solid currentColor;
+  background: none;
+  color: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.text-button:hover { background: none; color: var(--ink-soft); }
+.text-button:focus-visible { outline-color: currentColor; }
+
+footer { margin-top: 56px; text-align: center; }
+footer a { color: var(--ink); font-size: 0.95rem; text-underline-offset: 4px; }
+footer a:hover { color: var(--ink-soft); }
+
+/* ── The box of crayons ─────────────────────────────────────────────────── */
+/* A box peeks out at the bottom of the page. Opening it stands the crayons
+   along the bottom of the screen (drawn in 3D by js/crayons.js); with one in
+   hand you can scribble on the wall and on your own card. */
+
+#wall-scribbles {
+  position: absolute; /* the full height of the page: it scrolls with it */
+  left: 0;
+  top: 0;
+  z-index: 0;
+  width: 100%;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+/* The box itself is drawn by three.js; this is just where to click on the
+   corner of it that pokes up at the bottom right of the page. */
+.crayon-nook {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+}
+
+#crayon-box {
+  display: block;
+  width: 170px;
+  height: 100px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.eraser-nook {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  bottom: 0;
+}
+
+#eraser-box {
+  display: block;
+  width: 150px;
+  height: 96px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+#crayon-box:hover, #eraser-box:hover { background: none; }
+body.crayon-open .crayon-nook, body.eraser-open .eraser-nook { display: none; }
+
+/* Click area over the eraser box once it is out (js/crayons.js moves it up
+   when the crayon box is out too). */
+#eraser-ui {
+  position: fixed;
+  z-index: 42;
+  left: 0;
+  bottom: 0;
+  width: 230px;
+  height: 196px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+#eraser-ui[hidden] { display: none; }
+
+#crayon-ui {
+  position: fixed;
+  z-index: 41;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 160px; /* js/crayons.js fits this to the open box */
+  touch-action: none;
+  cursor: pointer;
+}
+
+#crayon-ui[hidden], #crayon-scene[hidden] { display: none; }
+
+#crayon-scene {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  width: 100%; /* js/crayons.js sets the height */
+  pointer-events: none;
+}
+
+/* Put away: parked at the bottom of the page (js/crayons.js sets top). */
+#crayon-scene.parked {
+  position: absolute;
+  inset: auto;
+  left: 0;
+}
+
+/* With a crayon in hand, drags draw instead of scrolling or selecting. */
+body.crayon-held { touch-action: none; user-select: none; -webkit-user-select: none; }
+body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
+@media (hover: hover) {
+  body.crayon-held, body.crayon-held .timecard.mine { cursor: none; }
+}
+
+/* ── Employee of the month ──────────────────────────────────────────────── */
+/* Award plaques kitbashed from photos: a walnut board, a frame of brushed
+   brass with a bevel drawn on, the photo, and an engraved brass nameplate.
+   Only where there is wall to hang them on. */
+
+.plaque {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  /* Beside the rack (which is most of this section), level with its middle. */
+  top: calc(56% - 400px);
+  left: calc(50% - 485px);
+  width: 230px;
+  transform-origin: 50% 0; /* hangs from a nail at its top centre */
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  margin: 0;
+  padding: 26px 24px 26px;
+  background: #5a2a1c url("assets/plaque-wood.webp?v=__ASSET_VERSION__") center / 100% 100% no-repeat;
+  box-shadow:
+    0 2px 2px rgba(0, 0, 0, 0.35),
+    6px 14px 22px rgba(0, 0, 0, 0.35);
+}
+
+@media (min-width: 1000px) {
+  .plaque { display: block; }
+}
+
+.plaque[data-name="toast"] { top: calc(56% + 10px); }
+.plaque.held { cursor: grabbing; z-index: 3; }
+.plaque img { pointer-events: none; -webkit-user-drag: none; }
+
+/* The frame: brushed brass, lit from the top left, with the photo set in. */
+.plaque-photo {
+  padding: 7px;
+  background:
+    linear-gradient(135deg, rgba(255, 250, 215, 0.55), rgba(255, 255, 255, 0) 45%, rgba(70, 45, 0, 0.35)),
+    url("assets/brass.webp?v=__ASSET_VERSION__") center / cover;
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 248, 210, 0.9),
+    inset -1px -1px 0 rgba(90, 60, 10, 0.8),
+    0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.plaque-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(60, 40, 5, 0.7);
+}
+
+/* The nameplate: brushed brass, a black engraved border, engraved lettering. */
+.plaque-plate {
+  display: block;
+  margin-top: 18px;
+  padding: 5px;
+  background:
+    linear-gradient(135deg, rgba(255, 250, 215, 0.4), rgba(255, 255, 255, 0) 50%, rgba(70, 45, 0, 0.3)),
+    url("assets/brass.webp?v=__ASSET_VERSION__") center / cover;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 1px 1px 0 rgba(255, 248, 210, 0.8);
+  color: #1d1a12;
+  font-family: "Times New Roman", Times, serif;
+  text-align: center;
+}
+
+.plaque-plate span { display: block; }
+
+.plaque-award {
+  padding: 8px 6px 2px;
+  border: 2px solid #1d1a12;
+  border-bottom: 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+.plaque-name,
+.plaque-title,
+.plaque-date {
+  border: 2px solid #1d1a12;
+  border-top: 0;
+  border-bottom: 0;
+}
+
+.plaque-name { padding: 2px 6px 0; font-size: 1.3rem; font-weight: bold; }
+.plaque-title { padding: 0 6px; font-size: 0.82rem; font-style: italic; }
+.plaque-date { padding: 2px 6px 8px; border-bottom: 2px solid #1d1a12; font-size: 0.72rem; letter-spacing: 0.08em; }
+
+/* Lettering cut into the brass: a light edge below each stroke. */
+.plaque-plate span { text-shadow: 0 1px 0 rgba(255, 245, 200, 0.6); }
+
+/* ── Time clock ─────────────────────────────────────────────────────────── */
+/* A new card is punched in here before it is filed (js/rsvp.js). The photo is
+   drawn twice: behind the flying card, and again in front of it but cut to
+   just what lies below the card slot in its lower front, so the card looks
+   like it goes down into the clock. As wide as the rack below it. */
+
+.clock {
+  position: relative;
+  /* The clock itself is 290 of the photo's 450px: make that the rack's width. */
+  width: calc(min(100%, 340px) * 450 / 290);
+  aspect-ratio: 450 / 350;
+  margin: 26px 0 -30px calc((100% - min(100%, 340px) * 450 / 290) / 2);
+  pointer-events: none;
+}
+
+.clock-body,
+.clock-front {
+  position: absolute;
+  inset: 0;
+  background: url("assets/time-clock.webp?v=__ASSET_VERSION__") center / 100% 100% no-repeat;
+}
+
+.clock-body { z-index: 1; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.3)); }
+.clock-front {
+  z-index: 3;
+  clip-path: polygon(21.11% 74.47%, 81.11% 64.10%, 81.11% 100.00%, 21.11% 100.00%);
+}
+
+/* The card on its way: a copy of the real one, moved by a transform in
+   main's coordinates (js/rsvp.js sets it). Between the two clock layers while
+   it is in the clock, over everything otherwise. */
+.timecard.flyer {
+  margin: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  cursor: default;
+  z-index: 2;
+}
+
+.timecard.flyer.over { z-index: 50; }
+.timecard.flyer .timecard-stamp { transition: opacity 90ms ease-out; }
+.timecard.flyer.unstamped .timecard-stamp { opacity: 0; }

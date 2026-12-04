@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<!-- The hosts' page: turns on notices for this device. Not linked from the
+     site, and nothing here works without the ADMIN_KEY secret. In a browser
+     tab it only explains how to install it; the controls are in the app.
+     It lives in shared/, so it is the same every month. -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Slug Central</title>
+    <link rel="manifest" href="app.webmanifest">
+    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <meta name="theme-color" content="#f4f2ec">
+    <style>
+        :root { --bg: #f4f2ec; --panel: #fff; --ink: #1b1d2a; --soft: #5b6068; --line: #d9d5ca; --accent: #2f4a3a; --bad: #9c1f1f; color-scheme: light dark; }
+        @media (prefers-color-scheme: dark) {
+            :root { --bg: #17191c; --panel: #212428; --ink: #ecebe6; --soft: #a3a7ad; --line: #363a40; --accent: #8fc3a3; --bad: #ff8f8f; }
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+        main { max-width: 440px; margin: 0 auto; }
+        h1 { margin: 0 0 4px; font-size: 1.4rem; }
+        h2 { margin: 0 0 8px; font-size: 1rem; }
+        p { margin: 0 0 10px; }
+        .note { color: var(--soft); }
+        .note { font-size: 0.875rem; }
+        section { margin-top: 16px; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+        [hidden] { display: none !important; }
+        label { display: block; margin-bottom: 10px; font-size: 0.875rem; color: var(--soft); }
+        input, textarea { display: block; width: 100%; margin-top: 4px; padding: 10px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+        button { padding: 10px 14px; font: inherit; font-weight: 600; color: var(--bg); background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+        button.quiet { color: var(--ink); background: transparent; border: 1px solid var(--line); }
+        button:disabled { opacity: 0.5; cursor: default; }
+        .row { display: flex; flex-wrap: wrap; gap: 8px; }
+        #status { margin: 12px 0 0; }
+        #status:empty { display: none; }
+        #status.bad { color: var(--bad); }
+        ol { margin: 0 0 10px; padding-left: 20px; }
+        #steps li + li { margin-top: 4px; }
+
+        /* The guest list, once the key is in. */
+        .count { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+        .count b { font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+        .count + .note { margin: 4px 0 0; }
+        #rsvps { list-style: none; margin: 0; padding: 0; }
+        #rsvps li { padding: 12px 0; border-top: 1px solid var(--line); }
+        #rsvps li:first-child { padding-top: 0; border-top: 0; }
+        #rsvps li:last-child { padding-bottom: 0; }
+        #rsvps li.declined b { color: var(--soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+        .tag { margin-left: 6px; padding: 1px 6px; font-size: 0.75rem; font-weight: 600; color: var(--bad); border: 1px solid currentColor; border-radius: 4px; white-space: nowrap; }
+        .who { display: flex; justify-content: space-between; gap: 12px; }
+        .who b { overflow-wrap: anywhere; }
+        .who time { flex: none; color: var(--soft); font-size: 0.8rem; white-space: nowrap; }
+        .role { color: var(--soft); font-size: 0.875rem; overflow-wrap: anywhere; }
+        .said { margin: 6px 0 0; font-size: 0.9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+        .said span { color: var(--soft); }
+        .contact { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.9rem; }
+        .contact a { color: var(--accent); overflow-wrap: anywhere; }
+
+        /* Settings: a panel that slides in from the right, over a dimmed page. */
+        .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        button.icon { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 8px; }
+        #backdrop { position: fixed; inset: 0; z-index: 10; background: rgba(0, 0, 0, 0.35); opacity: 0; pointer-events: none; transition: opacity 200ms; }
+        #controls {
+            position: fixed; z-index: 11; top: 0; right: 0; bottom: 0;
+            width: min(360px, 88vw); margin: 0; overflow-y: auto;
+            padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) 16px;
+            border: 0; border-left: 1px solid var(--line); border-radius: 0;
+            box-shadow: -8px 0 24px rgba(0, 0, 0, 0.18);
+            translate: 100% 0; visibility: hidden;
+            transition: translate 260ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 260ms;
+        }
+        body.settings-open #controls { translate: 0 0; visibility: visible; transition-delay: 0s; }
+        body.settings-open #backdrop { opacity: 1; pointer-events: auto; }
+        .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+        .panel-head h2 { margin: 0; font-size: 1.15rem; }
+        textarea { resize: vertical; min-height: 7.5em; }
+        #email .row { margin-top: 4px; }
+        label.check { display: flex; align-items: flex-start; gap: 10px; color: var(--ink); font-size: 0.9rem; cursor: pointer; }
+        label.check input { width: auto; margin: 3px 0 0; flex: none; accent-color: var(--accent); }
+        label.check span span { display: block; color: var(--soft); font-size: 0.8rem; }
+
+        /* Checking before an email really goes out. */
+        #confirm-send { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 18px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3); }
+        #confirm-send::backdrop { background: rgba(0, 0, 0, 0.45); }
+        #confirm-send h2 { margin: 0 0 12px; font-size: 1.1rem; }
+        #confirm-send dl { margin: 0 0 14px; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 0.9rem; }
+        #confirm-send dt { color: var(--soft); }
+        #confirm-send dd { margin: 0; overflow-wrap: anywhere; }
+        #confirm-message { max-height: 30vh; overflow: auto; margin: 0 0 16px; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+        #confirm-send .row { justify-content: flex-end; }
+        #email-status { margin: 12px 0 0; }
+        #email-status:empty { display: none; }
+        #email-status.bad { color: var(--bad); }
+        #email details { margin-top: 14px; font-size: 0.875rem; }
+        #email summary { cursor: pointer; color: var(--soft); }
+        #email-sent { margin: 8px 0 0; padding-left: 18px; }
+        #email-sent li + li { margin-top: 4px; }
+        #controls h3 { margin: 20px 0 8px; font-size: 0.875rem; font-weight: 600; color: var(--soft); }
+        @media (prefers-reduced-motion: reduce) { #controls, #backdrop { transition: none; } }
+
+        /* Sluggy, along the bottom (sluggy.js). Drawn in the ink colour, so he
+           shows in dark mode too; room is left below the list for him. */
+        body { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+        .sluggy, .sluggy-hitbox { position: fixed; left: 0; bottom: env(safe-area-inset-bottom); z-index: 5; width: 88px; }
+        .sluggy {
+            aspect-ratio: 99.65 / 33.49; transform-origin: 50% 100%; pointer-events: none;
+            background: var(--ink); -webkit-mask: url("sluggy.svg") center / contain no-repeat; mask: url("sluggy.svg") center / contain no-repeat;
+        }
+        .sluggy-hitbox { height: 48px; padding: 0; background: none; border: 0; border-radius: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .sluggy-bubble {
+            position: fixed; z-index: 6; bottom: calc(46px + env(safe-area-inset-bottom)); display: none;
+            max-width: min(280px, calc(100vw - 16px)); padding: 7px 10px;
+            background: var(--panel); color: var(--ink); border: 2px solid var(--ink); border-radius: 8px;
+            box-shadow: 2px 2px 0 var(--line); font-size: 0.875rem; line-height: 1.35; pointer-events: none;
+        }
+        .sluggy-bubble.show { display: block; }
+        .sluggy-bubble::after, .sluggy-bubble::before { content: ""; position: absolute; left: var(--tail, 24px); width: 0; height: 0; translate: -50% 0; }
+        .sluggy-bubble::after { bottom: -10px; border: solid transparent; border-width: 10px 7px 0; border-top-color: var(--ink); }
+        .sluggy-bubble::before { bottom: -6px; z-index: 1; border: solid transparent; border-width: 7px 5px 0; border-top-color: var(--panel); }
+    </style>
+</head>
+<body>
+    <main>
+        <div class="top">
+            <h1>Slug Central</h1>
+            <button id="open-settings" class="icon" hidden aria-label="Settings" aria-controls="controls" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        </div>
+
+        <!-- In a browser tab: how to install it, for the browser in use. -->
+        <section id="get-app" hidden>
+            <h2>First, install this page as an app</h2>
+            <div id="prompt" hidden>
+                <p>This browser can install it straight away.</p>
+                <button id="install">Install</button>
+            </div>
+            <ol id="steps"></ol>
+            <p class="note" id="why">Notices arrive through the app, so they work even when no tab is open.</p>
+        </section>
+
+        <!-- In the installed app, once the key is in: who is coming. -->
+        <section id="summary" hidden>
+            <p class="count"><b id="headcount">0</b> <span id="headcount-word">people coming</span></p>
+            <p class="note" id="breakdown"></p>
+        </section>
+        <section id="list" hidden>
+            <h2>RSVPs</h2>
+            <ul id="rsvps"></ul>
+        </section>
+        <section id="email" hidden>
+            <h2>Email everyone</h2>
+            <p class="note" id="email-who"></p>
+            <label>Subject<input type="text" id="email-subject" maxlength="150" autocomplete="off"></label>
+            <label>Message<textarea id="email-message" maxlength="5000" rows="6"></textarea></label>
+            <label class="check"><input type="checkbox" id="email-together"><span>CC everyone<span>Guests see each other and can reply all. Unticked, it's BCC.</span></span></label>
+            <label>Send tests to<input type="email" id="email-test-to" autocomplete="email" placeholder="you@example.com"></label>
+            <div class="row">
+                <button id="email-send" disabled>Send to everyone</button>
+                <button id="email-test" class="quiet" disabled>Send me a test</button>
+            </div>
+            <p id="email-status" role="status" aria-live="polite"></p>
+            <details id="email-history" hidden><summary></summary><ul id="email-sent"></ul></details>
+        </section>
+
+        <dialog id="confirm-send" aria-labelledby="confirm-title">
+            <h2 id="confirm-title">Send this email?</h2>
+            <dl>
+                <dt>To</dt><dd id="confirm-to"></dd>
+                <dt>How</dt><dd id="confirm-how"></dd>
+                <dt>Subject</dt><dd id="confirm-subject"></dd>
+            </dl>
+            <div id="confirm-message"></div>
+            <div class="row">
+                <button class="quiet" id="confirm-cancel" autofocus>Cancel</button>
+                <button id="confirm-go">Send now</button>
+            </div>
+        </dialog>
+
+    </main>
+
+    <!-- In the installed app: settings, in a panel from the side (the gear). -->
+    <div id="backdrop"></div>
+    <section id="controls" hidden aria-label="Settings">
+        <div class="panel-head">
+            <h2>Settings</h2>
+            <button id="close-settings" class="icon" aria-label="Close settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <label>Hosts' key<input type="password" id="key" autocomplete="current-password"></label>
+        <label>Name for this device<input type="text" id="label" maxlength="60" autocomplete="off"></label>
+        <h3>Notices on this device</h3>
+        <div class="row">
+            <button id="on" disabled>Turn on notices</button>
+            <button id="off" class="quiet" hidden>Turn off</button>
+        </div>
+        <p id="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <script src="sluggy.js"></script>
+    <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+      const worker = () => navigator.serviceWorker.register("sw.js", { scope: "/hosts/" }).then(() => navigator.serviceWorker.ready);
+
+      // ── In a browser tab ─────────────────────────────────────────────────
+      if (!installed) {
+        const ua = navigator.userAgent;
+        const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        const android = /Android/.test(ua);
+        const firefox = /Firefox|FxiOS/.test(ua);
+        const edge = /Edg\//.test(ua);
+        const chromium = /Chrome|CriOS|Edg\//.test(ua);
+        const safari = /Safari/.test(ua) && !chromium && !firefox;
+        const open = "Open <b>Slug Central</b> from there and turn notices on.";
+
+        // Steps for when the browser won't offer it itself.
+        let steps;
+        if (ios) steps = ["Open this page in Safari, and tap the <b>Share</b> button.", "Choose <b>Add to Home Screen</b>.", "Open <b>Slug Central</b> from the Home Screen and turn notices on."];
+        else if (android && firefox) steps = ["Open the <b>⋮</b> menu.", "Choose <b>Install</b> (or <b>Add to Home screen</b>).", open.replace("there", "the home screen")];
+        else if (android) steps = ["Open the browser's <b>⋮</b> menu.", "Choose <b>Install app</b> (or <b>Add to Home screen</b>, then <b>Install</b>).", open.replace("there", "the home screen")];
+        else if (safari) steps = ["In Safari, choose <b>File → Add to Dock</b>.", "Open <b>Slug Central</b> from the Dock and turn notices on."];
+        else if (edge) steps = ["Open the <b>…</b> menu.", "Choose <b>Apps → Install this site as an app</b>.", open.replace("there", "your apps")];
+        else if (chromium) steps = ["Click the install icon at the right of the address bar, or open the <b>⋮</b> menu and choose <b>Cast, save and share → Install page as app</b>.", "If it says <b>Open in Slug Central</b>, it is already installed: open it.", open.replace("there", "your apps")];
+        else if (firefox) steps = ["Firefox on a computer can't install apps. Open this page in Chrome, Edge or Safari instead."];
+        else steps = ["Use your browser's menu to install this page or add it to your home screen.", open.replace("there", "your apps")];
+        $("steps").innerHTML = steps.map((s) => `<li>${s}</li>`).join("");
+        if (ios) $("why").textContent = "Apple only allows notifications from sites added to the Home Screen.";
+        $("get-app").hidden = false;
+
+        // Chrome, Edge and Samsung Internet offer the install themselves.
+        let installer = null;
+        addEventListener("beforeinstallprompt", (event) => {
+          event.preventDefault();
+          installer = event;
+          $("prompt").hidden = false;
+          $("steps").hidden = true;
+        });
+        $("install").addEventListener("click", async () => {
+          if (!installer) return;
+          installer.prompt();
+          await installer.userChoice;
+          installer = null;
+          $("prompt").hidden = true;
+          $("steps").hidden = false;
+        });
+        addEventListener("appinstalled", () => {
+          $("prompt").hidden = true;
+          $("steps").hidden = false;
+          $("steps").innerHTML = `<li>Installed. ${open.replace("there", "your home screen or apps")}</li>`;
+        });
+
+        // Browsers only offer to install a page with a service worker.
+        if ("serviceWorker" in navigator) worker().catch(() => {});
+        return;
+      }
+
+      // ── In the installed app ─────────────────────────────────────────────
+      const unb64u = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      const remembered = (name) => { try { return localStorage.getItem(name) || ""; } catch { return ""; } };
+      const remember = (name, value) => { try { localStorage.setItem(name, value); } catch {} };
+      const say = (text, bad = false) => { $("status").textContent = text; $("status").classList.toggle("bad", bad); };
+      const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+      let publicKey = null;
+
+      // ── Settings panel ───────────────────────────────────────────────────
+      $("controls").hidden = false;
+      $("controls").inert = true;
+      $("open-settings").hidden = false;
+      function settings(open) {
+        document.body.classList.toggle("settings-open", open);
+        $("controls").inert = !open;
+        $("open-settings").setAttribute("aria-expanded", String(open));
+        if (open) setTimeout(() => (!$("key").value ? $("key") : $("close-settings")).focus({ preventScroll: true }), 50);
+        else if (document.activeElement && $("controls").contains(document.activeElement)) $("open-settings").focus();
+      }
+      $("open-settings").addEventListener("click", () => settings(true));
+      $("close-settings").addEventListener("click", () => settings(false));
+      $("backdrop").addEventListener("click", () => settings(false));
+      addEventListener("keydown", (event) => event.key === "Escape" && settings(false));
+      $("key").value = remembered("hosts-key");
+      $("label").value = remembered("hosts-device") || (navigator.userAgent.match(/iPhone|iPad|Android|Macintosh|Windows|Linux/) || ["This device"])[0].replace("Macintosh", "Mac");
+      $("key").addEventListener("change", () => {
+        remember("hosts-key", $("key").value.trim());
+        say("");
+        loadGuests();
+      });
+      $("label").addEventListener("change", () => remember("hosts-device", $("label").value.trim()));
+
+      async function api(method, body) {
+        const resp = await fetch("/api/push", {
+          method,
+          cache: "no-store",
+          headers: body && { "content-type": "application/json" },
+          body: body && JSON.stringify({ key: $("key").value.trim(), ...body }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.error || `The site answered ${resp.status}.`);
+        return data;
+      }
+
+      // Whether this device is already signed up.
+      async function refresh() {
+        if (!supported) return say("This device can't show notifications.", true);
+        try {
+          publicKey = (await api("GET")).publicKey;
+        } catch (err) {
+          return say(err.message, true);
+        }
+        if (!publicKey) return say("The site has no database yet, so it can't sign devices up.", true);
+        const current = await (await worker()).pushManager.getSubscription();
+        $("on").disabled = false;
+        $("on").textContent = current ? "Sign up again" : "Turn on notices";
+        $("off").hidden = !current;
+        if (current && !$("status").textContent) say("Notices are on for this device.");
+      }
+
+      $("on").addEventListener("click", async () => {
+        try {
+          if (!$("key").value.trim()) return say("Enter the hosts' key first.", true);
+          // Asked for straight from the tap: browsers refuse it otherwise.
+          if ((await Notification.requestPermission()) !== "granted") return say("Notifications are blocked for this app. Allow them in the device's settings, then try again.", true);
+          const registration = await worker();
+          const options = { userVisibleOnly: true, applicationServerKey: unb64u(publicKey) };
+          let subscription;
+          try {
+            subscription = await registration.pushManager.subscribe(options);
+          } catch (err) {
+            // Signed up under an older key pair: start over with this one.
+            const stale = await registration.pushManager.getSubscription();
+            if (!stale) throw err;
+            await stale.unsubscribe();
+            subscription = await registration.pushManager.subscribe(options);
+          }
+          await api("POST", { subscription: subscription.toJSON(), label: $("label").value.trim() });
+          say("Notices are on for this device.");
+        } catch (err) {
+          say(err.message || "That didn't work.", true);
+        }
+        refresh();
+      });
+
+      $("off").addEventListener("click", async () => {
+        try {
+          const current = await (await worker()).pushManager.getSubscription();
+          if (current) {
+            await api("DELETE", { endpoint: current.endpoint });
+            await current.unsubscribe();
+          }
+          say("Notices are off for this device.");
+        } catch (err) {
+          say(err.message || "That didn't work.", true);
+        }
+        refresh();
+      });
+
+      // ── Who is coming (needs the key) ────────────────────────────────────
+      // GET /api/rsvp with the key gives every column, contact details too.
+      const el = (tag, text, cls) => {
+        const node = document.createElement(tag);
+        if (text != null) node.textContent = text;
+        if (cls) node.className = cls;
+        return node;
+      };
+      const filedAt = (utc) => {
+        const at = new Date(`${String(utc).replace(" ", "T")}Z`);
+        return isNaN(at) ? "" : at.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      };
+      const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+      // Without a working key there is nothing to show: the settings open to ask for one.
+      function showGuests(on) {
+        $("summary").hidden = $("list").hidden = $("email").hidden = !on;
+        if (!on) settings(true);
+      }
+
+      async function loadGuests() {
+        const key = $("key").value.trim();
+        if (!key) return showGuests(false);
+        let data;
+        try {
+          const resp = await fetch(`/api/rsvp?key=${encodeURIComponent(key)}`, { cache: "no-store" });
+          data = await resp.json().catch(() => ({}));
+          if (resp.status === 403) {
+            showGuests(false);
+            return say("That key isn't right.", true);
+          }
+          if (!resp.ok) throw new Error(data.error || `The site answered ${resp.status}.`);
+        } catch (err) {
+          return say(err.message || "Couldn't load the guest list.", true);
+        }
+
+        const rsvps = data.rsvps.slice().sort((a, b) => b.id - a.id); // newest first
+        const coming = rsvps.filter((r) => !r.declined);
+        const regrets = rsvps.length - coming.length;
+        const guests = coming.reduce((n, r) => n + (r.guests || 0), 0);
+        $("headcount").textContent = data.headcount;
+        $("headcount-word").textContent = data.headcount === 1 ? "person coming" : "people coming";
+        $("breakdown").textContent = `${plural(coming.length, "RSVP", "RSVPs")}${guests ? ` + ${plural(guests, "guest", "guests")}` : ""}${regrets ? ` · ${regrets} can't make it` : ""}`;
+
+        const list = $("rsvps");
+        list.replaceChildren();
+        if (!rsvps.length) list.append(el("li", "No RSVPs yet.", "note"));
+        for (const r of rsvps) {
+          const li = el("li");
+          const who = el("div", null, "who");
+          const name = el("span");
+          name.append(el("b", r.guests && !r.declined ? `${r.name} +${r.guests}` : r.name));
+          if (r.declined) {
+            li.classList.add("declined");
+            name.append(el("span", "Can't make it", "tag"));
+          }
+          who.append(name);
+          const when = el("time", filedAt(r.created_at));
+          when.dateTime = `${String(r.created_at).replace(" ", "T")}Z`;
+          who.append(when);
+          li.append(who);
+          const role = [r.position, r.dept].filter(Boolean).join(", ");
+          if (role) li.append(el("div", role, "role"));
+          for (const [label, text] of [["To the host", r.message], ["To the boss", r.boss_message], ["Fav color", r.fav_color], ["Birthday", r.birthday]]) {
+            if (!text) continue;
+            const said = el("p", null, "said");
+            said.append(el("span", `${label}: `), text);
+            li.append(said);
+          }
+          if (r.email || r.phone) {
+            const contact = el("p", null, "contact");
+            if (r.email) Object.assign(contact.appendChild(el("a", r.email)), { href: `mailto:${r.email}` });
+            if (r.phone) Object.assign(contact.appendChild(el("a", r.phone)), { href: `tel:${r.phone.replace(/[^+\d]/g, "")}` });
+            li.append(contact);
+          }
+          list.append(li);
+        }
+        showGuests(true);
+        loadEmail();
+      }
+
+      // ── Email everyone (/api/blast) ──────────────────────────────────────
+      let emailInfo = null;
+      const sayEmail = (text, bad = false) => { $("email-status").textContent = text; $("email-status").classList.toggle("bad", bad); };
+      $("email-test-to").value = remembered("hosts-test-email");
+      $("email-test-to").addEventListener("change", () => remember("hosts-test-email", $("email-test-to").value.trim()));
+
+      async function loadEmail() {
+        try {
+          const resp = await fetch(`/api/blast?key=${encodeURIComponent($("key").value.trim())}`, { cache: "no-store" });
+          if (!resp.ok) return;
+          emailInfo = await resp.json();
+        } catch {
+          return;
+        }
+        const n = emailInfo.recipients;
+        $("email-who").textContent = !emailInfo.ready
+          ? `Email isn't set up yet: add ${emailInfo.missing.join(" and ")} to the site (see the README).`
+          : n ? `Goes to the ${plural(n, "guest", "guests")} who gave an email, one email each, from ${emailInfo.from}.` : "Nobody who RSVP'd has given an email yet.";
+        $("email-send").textContent = n ? `Send to ${plural(n, "guest", "guests")}` : "Send to everyone";
+        $("email-send").disabled = !emailInfo.ready || !n;
+        $("email-test").disabled = !emailInfo.ready;
+        const sent = $("email-sent");
+        sent.replaceChildren(
+          ...emailInfo.blasts.map((b) => el("li", `${filedAt(b.sent_at)}: “${b.subject}” to ${plural(b.recipients, "guest", "guests")}${b.delivered < b.recipients ? ` (${b.recipients - b.delivered} failed)` : ""}`))
+        );
+        $("email-history").hidden = !emailInfo.blasts.length;
+        $("email-history").querySelector("summary").textContent = `Sent before (${emailInfo.blasts.length})`;
+      }
+
+      async function sendBlast(test) {
+        const subject = $("email-subject").value.trim();
+        const message = $("email-message").value.trim();
+        const testTo = $("email-test-to").value.trim();
+        if (!subject || !message) return sayEmail("Write a subject and a message first.", true);
+        if (test && !testTo) return sayEmail("Put your address in “Send tests to” first.", true);
+        const together = $("email-together").checked;
+        if (!test && !(await confirmSend(subject, message, together))) return;
+        $("email-send").disabled = $("email-test").disabled = true;
+        sayEmail(test ? "Sending a test…" : "Sending…");
+        try {
+          const resp = await fetch("/api/blast", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ key: $("key").value.trim(), subject, message, together, ...(test ? { test_to: testTo } : {}) }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (data.error) sayEmail(data.error, true);
+          else if (test) sayEmail(data.sent ? `Test sent to ${testTo}.` : `The test didn't send: ${data.results?.[0]?.detail || "no reason given"}`, !data.sent);
+          else if (!data.failed) {
+            sayEmail(`Sent to ${plural(data.sent, "guest", "guests")}.`);
+            $("email-subject").value = $("email-message").value = "";
+          } else sayEmail(`Sent to ${data.sent}; ${data.failed} failed: ${data.results.find((r) => !r.ok)?.detail || ""}`, true);
+        } catch (err) {
+          sayEmail(err.message || "That didn't work.", true);
+        }
+        loadEmail();
+      }
+      // Everything about the email, laid out, before it goes: resolves true to send.
+      async function confirmSend(subject, message, together) {
+        let names = [];
+        try {
+          const resp = await fetch(`/api/rsvp?key=${encodeURIComponent($("key").value.trim())}`, { cache: "no-store" });
+          const seen = new Set();
+          for (const r of (await resp.json()).rsvps || []) {
+            if (r.declined) continue; // blasts go to those coming
+            const email = (r.email || "").trim();
+            if (!/^\S+@\S+\.\S+$/.test(email) || seen.has(email.toLowerCase())) continue;
+            seen.add(email.toLowerCase());
+            names.push(`${r.name} <${email}>`);
+          }
+        } catch {}
+        const n = names.length || emailInfo.recipients;
+        $("confirm-title").textContent = `Send this to ${plural(n, "guest", "guests")}?`;
+        $("confirm-to").textContent = names.length ? names.join(", ") : plural(n, "guest", "guests");
+        $("confirm-how").textContent = together ? (n > 50 ? "CC (in emails of 50)" : "CC") : "BCC";
+        $("confirm-subject").textContent = subject;
+        $("confirm-message").textContent = message;
+        $("confirm-go").textContent = `Send to ${plural(n, "guest", "guests")}`;
+        const dialog = $("confirm-send");
+        dialog.showModal();
+        return new Promise((resolve) => {
+          const done = (go) => {
+            dialog.close();
+            $("confirm-go").onclick = $("confirm-cancel").onclick = dialog.oncancel = null;
+            resolve(go);
+          };
+          $("confirm-go").onclick = () => done(true);
+          $("confirm-cancel").onclick = () => done(false);
+          dialog.oncancel = () => done(false); // Escape
+        });
+      }
+
+      $("email-send").addEventListener("click", () => sendBlast(false));
+      $("email-test").addEventListener("click", () => sendBlast(true));
+
+      // Kept fresh: on opening, on coming back to the app, and when a notice arrives.
+      document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && loadGuests());
+      if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (event) => event.data === "notice" && loadGuests());
+
+      loadGuests();
+      refresh();
+    })();
+    </script>
+</body>
+</html>

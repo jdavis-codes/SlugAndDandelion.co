@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="format-detection" content="telephone=no, date=no, email=no, address=no">
+    <title>Company Holiday Party — Slug &amp; Dandelion Enterprises</title>
+    <meta property="og:title" content="Company Holiday Party — Slug &amp; Dandelion Enterprises">
+    <meta property="og:description" content="Saturday 12th December, 8pm – ???. RSVP on the company website.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://slugdandelion.party/">
+    <meta property="og:image" content="https://slugdandelion.party/assets/og-image.jpg?v=__ASSET_VERSION__">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Company Holiday Party envelope beside time card racks, with an RSVP card filed in a slot: Saturday 12th December, 8pm, 100 Tremont St, Salem MA.">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=__ASSET_VERSION__">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Special+Elite&amp;family=Homemade+Apple&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.cdnfonts.com/css/ocr-a-std" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css?v=__ASSET_VERSION__">
+</head>
+<body>
+    <!-- The page scrolls inside its own container (body), so iOS Safari
+         draws nothing of it behind its toolbar. -->
+    <div class="page">
+        <!-- Crayon scribbles on the wall (js/crayons.js) -->
+        <canvas id="wall-scribbles" aria-hidden="true"></canvas>
+        <main>
+            <!-- The envelope front -->
+            <header class="sleeve">
+                <div class="logo" role="img" aria-label="S&amp;D"></div>
+                <h1>Company Holiday Party</h1>
+                <p>Date: Saturday 12th December</p>
+                <p>Time: 8pm - ???</p>
+                <p>Address: <a href="https://maps.app.goo.gl/CU85SGmU69qftdGF7" target="_blank" rel="noopener noreferrer" title="View on Google Maps">100 Tremont St, Salem MA 01970</a></p>
+            </header>
+
+            <!-- The card that slides out of it -->
+            <!-- Once you've filed, the card is tucked back in the envelope with
+                 just its foot showing; pull it down to fill in another. -->
+            <div id="filed" role="status" hidden>
+                <span class="visually-hidden">Your attendance has been recorded.</span>
+                <button type="button" id="file-another" class="card-peek">Fill new RSVP</button>
+            </div>
+            <div class="card-drawer">
+            <form class="card" id="rsvp-form" novalidate>
+                <!-- Stamped across the card when you decline (js/rsvp.js). -->
+                <div class="regrets" aria-hidden="true"><span>Next time!</span><span>XOXO</span></div>
+                <div class="kiss" aria-hidden="true"></div>
+                <div class="logo" aria-hidden="true"></div>
+
+                <div class="fields">
+                    <label class="f-date">Date<input type="text" name="date" readonly tabindex="-1"></label>
+                    <label class="f-name">Name<input type="text" name="name" maxlength="80" autocomplete="name" required></label>
+                    <label class="f-position">Position<input type="text" name="position" maxlength="40" autocomplete="off"></label>
+                    <label class="f-dept">Dept.<input type="text" name="dept" maxlength="40" autocomplete="off"></label>
+                    <label class="f-color">Fav Color<input type="text" name="fav_color" maxlength="30" autocomplete="off"></label>
+                    <label class="f-birthday">Birthday<input type="text" name="birthday" maxlength="30" autocomplete="off"></label>
+                    <label class="f-wide">Email<input type="email" name="email" maxlength="120" autocomplete="email" inputmode="email"></label>
+                    <label class="f-wide">Phone<input type="tel" name="phone" maxlength="30" autocomplete="tel"></label>
+                </div>
+
+                <div class="memo">
+                    <p>Here at Slug &amp; Dandelion Enterprises we are happy to announce the annual holiday party! There will be snacks and punch provided but more is always welcomed. Bring a +1 if you desire and RSVP on the company website.</p>
+                    <p class="attire">***Attire must stay within the company dress code of business casual or cunty business casual. Holiday themed items are permitted***</p>
+                </div>
+
+                <label class="guests">
+                    I am bringing
+                    <select name="guests">
+                        <option value="0" selected>0</option>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                        <option value="5">5</option>
+                        <option value="6">6</option>
+                        <option value="7">7</option>
+                        <option value="8">8</option>
+                        <option value="9">9</option>
+                        <option value="10">10</option>
+                    </select>
+                    <span class="guests-word">guests</span>
+                </label>
+
+                <div class="memos">
+                    <label>
+                        Message to the Host <span class="hint">(private)</span>
+                        <textarea name="message" maxlength="280" rows="2"></textarea>
+                    </label>
+                    <label>
+                        Message to the Boss <span class="hint">(posted on your card)</span>
+                        <textarea name="boss_message" maxlength="200" rows="2"></textarea>
+                    </label>
+                </div>
+
+                <p class="certify">I hereby certify that the above records are true and correct.</p>
+
+                <div class="sign">
+                    <div class="signature" id="signature" aria-hidden="true"></div>
+                    <div class="sign-caption">Employee's Signature</div>
+                    <button type="submit">Sign &amp; RSVP</button>
+                    <button type="button" id="decline" class="decline">Can't make it, calling out</button>
+                    <p id="rsvp-status" role="status" aria-live="polite"></p>
+                </div>
+
+            </form>
+            </div>
+
+            <!-- Time card rack: one pocket per RSVP (filled in by js/rsvp.js) -->
+            <section class="attendance" aria-label="Attendance record">
+                <!-- Hung on the wall beside the rack, halfway down it (wide
+                     screens only); drag one to tip it on its nail (js/plaques.js). -->
+                <figure class="plaque" data-name="popcorn">
+                    <div class="plaque-photo"><img src="assets/employee-popcorn.webp?v=__ASSET_VERSION__" alt="Popcorn, a white cat with one blue eye and one gold eye, lounging on a blue duvet" width="560" height="560"></div>
+                    <figcaption class="plaque-plate">
+                        <span class="plaque-award">Employee of the Month</span>
+                        <span class="plaque-name">Popcorn</span>
+                        <span class="plaque-title">Chief Executive Officer</span>
+                        <span class="plaque-date">December 2026</span>
+                    </figcaption>
+                </figure>
+                <figure class="plaque" data-name="toast">
+                    <div class="plaque-photo"><img src="assets/employee-toast.webp?v=__ASSET_VERSION__" alt="Cinnamon Toast, a grey and peach dilute tortoiseshell cat, curled up on a rust-red sofa" width="560" height="560"></div>
+                    <figcaption class="plaque-plate">
+                        <span class="plaque-award">Employee of the Month</span>
+                        <span class="plaque-name">Cinnamon Toast</span>
+                        <span class="plaque-title">HR Director</span>
+                        <span class="plaque-date">December 2026</span>
+                    </figcaption>
+                </figure>
+                <!-- The time clock every card is punched in before it is filed. -->
+                <div class="clock" aria-hidden="true">
+                    <div class="clock-body"></div>
+                    <div class="clock-front"></div>
+                </div>
+                <div class="rack">
+                    <div class="rack-inner">
+                        <div class="rack-photo" id="rack-upper"></div>
+                        <div class="rack-photo" id="rack-lower" hidden></div>
+                        <div class="rack-extras" id="rack-extras"></div>
+                        <ol id="guest-list"></ol>
+                    </div>
+                </div>
+            </section>
+
+            <footer>
+                <a href="archive/archive.html">Company Archives &rarr;</a>
+            </footer>
+
+        </main>
+        <!-- Someone left a box of crayons in the supply closet. Only a corner shows. -->
+        <div class="crayon-nook">
+            <button type="button" id="crayon-box" aria-label="A box of crayons"></button>
+        </div>
+        <!-- …and a box of magic erasers in the other corner. -->
+        <div class="eraser-nook">
+            <button type="button" id="eraser-box" aria-label="A box of magic erasers"></button>
+        </div>
+    </div>
+    <div id="eraser-ui" hidden></div>
+    <div id="crayon-ui" hidden>
+    </div>
+    <script src="js/sounds.js?v=__ASSET_VERSION__"></script>
+    <script src="js/rsvp.js?v=__ASSET_VERSION__"></script>
+    <script src="js/crayons.js?v=__ASSET_VERSION__"></script>
+    <script src="js/plaques.js?v=__ASSET_VERSION__"></script>
+</body>
+</html>

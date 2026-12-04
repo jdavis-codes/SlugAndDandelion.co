@@ -358,7 +358,12 @@ async function refreshTeamClickCounterDisplay() {
   if (!toastersClickCountEl && !poppersClickCountEl) return;
 
   const cfg = await getActiveConfig();
-  if (!cfg) return;
+  if (!cfg) {
+    // Archived: show the final tally saved in data/.
+    const saved = await loadArchivedData("toasters_poppers_click_counter");
+    if (saved?.[0]) applyTeamClickCounterPayload(saved[0]);
+    return;
+  }
 
   const supabase = getSupabaseClient(cfg);
   const { data, error } = await supabase.rpc(GET_TEAM_CLICK_COUNTER_RPC);
@@ -432,6 +437,17 @@ async function trackUniqueVisitor() {
   const message = String(error.message || "");
   if (code === "42883" || /register_site_visitor|does not exist/i.test(message)) {
     siteVisitorTrackingUnsupported = true;
+  }
+}
+
+// With no Supabase config (the archived site), data comes from the JSON
+// exports in data/ instead.
+async function loadArchivedData(name) {
+  try {
+    const resp = await fetch(`data/${name}.json`);
+    return resp.ok ? await resp.json() : null;
+  } catch (_) {
+    return null;
   }
 }
 
@@ -721,6 +737,9 @@ function rehydrateSeatReservations(rows) {
 async function refreshSeatReservations() {
   const cfg = await getActiveConfig();
   if (!cfg) {
+    // Archived: fill the stands from the reservations saved in data/.
+    const saved = await loadArchivedData("rsvps");
+    if (saved) rehydrateSeatReservations(saved);
     renderAllSeatViews();
     return;
   }
@@ -816,7 +835,7 @@ async function onSubmit(event) {
 
   const cfg = await getActiveConfig();
   if (!cfg) {
-    showButtonMessage("error", "Config missing");
+    showButtonMessage("error", "Game over (archived)");
     return;
   }
 
