@@ -628,7 +628,9 @@
       .translate(card.offsetLeft, card.offsetTop + lift);
   }
 
-  async function flyIntoPocket(ghost, target) {
+  // Into the time clock and back up, punched. `card` is the time card to
+  // copy, w x h its size. Returns what the rest of the trip needs.
+  async function punchIn(ghost, card, w, h, onPunch) {
     clockEl.scrollIntoView({ block: "center", behavior: "smooth" });
     await wait(550);
 
@@ -650,9 +652,7 @@
 
     // The time card appears where the paper card is, as wide as it.
     const u = rackEl.clientWidth / PHOTO_WIDTH;
-    const w = target.offsetWidth;
-    const h = target.offsetHeight;
-    const flyer = target.cloneNode(true);
+    const flyer = card.cloneNode(true);
     flyer.classList.remove("pre", "out");
     flyer.classList.add("flyer", "unstamped");
     flyer.removeAttribute("tabindex");
@@ -692,6 +692,7 @@
     await go([hover, inside], 420, "cubic-bezier(0.55, 0, 0.9, 0.5)");
     sfx("punch");
     flyer.classList.remove("unstamped");
+    onPunch?.(flyer);
     for (const part of clockParts) {
       part.animate(
         [{ translate: "0 0" }, { translate: "0 3px" }, { translate: "-1px 1px" }, { translate: "0 0" }],
@@ -702,6 +703,13 @@
 
     // Back up out of the slot, stamped.
     await go([inside, hover], 380, "cubic-bezier(0.2, 0.8, 0.3, 1)");
+    return { flyer, hover, go, u };
+  }
+
+  async function flyIntoPocket(ghost, target) {
+    const w = target.offsetWidth;
+    const h = target.offsetHeight;
+    const { flyer, hover, go, u } = await punchIn(ghost, target, w, h);
 
     // Over to its pocket, the page following along, to hover just above it.
     flyer.classList.add("over");
@@ -731,6 +739,54 @@
     target.style.translate = "";
     await wait(730);
     target.style.transition = "";
+  }
+
+  // Calling out: the time card is punched at the clock like any other, but
+  // comes back up stamped NEXT TIME! XOXO, gets a kiss, and goes nowhere near
+  // the rack.
+  async function declineAtClock(ghost, rsvp) {
+    const u = rackEl.clientWidth / PHOTO_WIDTH;
+    const w = 197 * u; // a time card's size (see .timecard in styles.css)
+    const h = 210 * u;
+    const card = el("div", "timecard");
+    const stamp = punched(rsvp.created_at);
+    if (stamp) {
+      const ink = el("span", "timecard-stamp");
+      ink.append(el("span", "", stamp.day), el("span", "", stamp.time));
+      card.append(ink);
+    }
+    const head = el("div", "timecard-head");
+    head.append(el("span", "timecard-name", rsvp.name));
+    const role = [rsvp.position, rsvp.dept].filter(Boolean).join(", ");
+    if (role) head.append(el("span", "timecard-role", role));
+    const memo = el("div", "timecard-memo");
+    memo.append(el("span", "memo-text", rsvp.boss_message || "Nothing to report."));
+    const regrets = el("div", "regrets");
+    regrets.append(el("span", "", "Next time!"), el("span", "", "XOXO"));
+    card.append(head, memo, regrets, el("div", "kiss"));
+
+    // The clock stamps it NEXT TIME! as well as the time.
+    const { flyer, hover, go } = await punchIn(ghost, card, w, h, (f) => f.classList.add("declined"));
+
+    // Up out of the clock to the middle of the screen, big enough to read.
+    flyer.classList.add("over");
+    const main = mainEl.getBoundingClientRect();
+    const k = Math.min(main.width - 48, 300) / w;
+    const at = (lift) => new DOMMatrix().translate(main.width / 2, innerHeight / 2 - main.top - lift).rotate(-4).scale(k).translate(-w / 2, -h / 2);
+    sfx("slide", { volume: 0.5 });
+    await go([{ transform: css(hover) }, { transform: css(at(0)) }], 650, "cubic-bezier(0.2, 0.9, 0.3, 1.1)");
+
+    // Then a kiss, with a little bounce.
+    await wait(450);
+    flyer.classList.add("kissed");
+    sfx("pop");
+    await wait(2300); // long enough to read it
+
+    // And away.
+    await go([{ transform: css(at(0)), opacity: 1 }, { transform: css(at(60)), opacity: 0 }], 500, "ease-in");
+    flyer.remove();
+    ghost.remove();
+    form.style.visibility = "";
   }
 
   // The form is done with: tuck it away and bring the rack up to the top.
@@ -813,22 +869,23 @@
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.error || "Something went wrong.");
-      form.classList.add("declined");
-      form.querySelector(".regrets").scrollIntoView({ block: "center", behavior: reducedMotion() ? "instant" : "smooth" });
-      sfx("punch");
-      await wait(1900); // long enough to read it
-      if (!reducedMotion()) {
-        const out = form.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-40px)" }], { duration: 450, easing: "ease-in" });
-        sfx("slide");
-        await out.finished;
+      if (reducedMotion()) {
+        // No flight: the paper card itself is stamped and kissed.
+        form.classList.add("declined");
+        form.querySelector(".regrets").scrollIntoView({ block: "center", behavior: "instant" });
+        sfx("punch");
+        await wait(2600);
+        form.classList.remove("declined");
+      } else {
+        await declineAtClock(makeGhost(), { ...cardFields(), created_at: new Date().toISOString().slice(0, 19).replace("T", " ") });
       }
-      form.classList.remove("declined");
       form.reset();
       stampDate();
       signatureEl.textContent = "";
       form.hidden = true;
       filedEl.hidden = false;
       filedEl.querySelector(".visually-hidden").textContent = "Your regrets have been recorded.";
+      if (!reducedMotion()) document.querySelector(".sleeve").scrollIntoView({ block: "start", behavior: "smooth" });
     } catch (err) {
       setStatus(err.message || "Something went wrong. Try again?", true);
     } finally {

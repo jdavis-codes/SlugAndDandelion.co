@@ -255,9 +255,9 @@ To add a channel, write its send function (returning `[{ to, ok, status, detail 
 
 ---
 
-### Declining (2026-12)
+### Calling out (2026-12)
 
-**Regretfully decline**, under Sign & RSVP, stamps the card NEXT TIME! XOXO and tucks it back in the envelope instead of filing it in the rack. It's saved as an RSVP with `declined = 1` and no pocket: off the rack and out of the headcount, the hosts still get a notice ("Name can't make it · 7 total"), Slug Central lists it struck through with a "Can't make it" tag, and email blasts skip it.
+**Can't make it, calling out**, under Sign & RSVP, declines. The time card is punched at the clock like any other, but comes back up stamped NEXT TIME! XOXO, grows to the middle of the screen, gets a lipstick kiss with a bounce (`assets/kiss.webp`), then fades away instead of going into the rack. With reduced motion the paper card is stamped and kissed where it is. It's saved as an RSVP with `declined = 1` and no pocket: off the rack and out of the headcount, the hosts still get a notice ("Name can't make it · 7 total"), Slug Central lists it struck through with a "Can't make it" tag, and email blasts skip it.
 
 ### Paper and wall textures (2026-12)
 
