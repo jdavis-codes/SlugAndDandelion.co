@@ -78,6 +78,9 @@
         .panel-head h2 { margin: 0; font-size: 1.15rem; }
         textarea { resize: vertical; min-height: 7.5em; }
         #email .row { margin-top: 4px; }
+        #email-image-box { margin: 0 0 12px; }
+        #email-image-box img, #confirm-image { display: block; max-width: 100%; max-height: 220px; margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; }
+        #email-image-box .row { margin-top: 8px; }
         label.check { display: flex; align-items: flex-start; gap: 10px; color: var(--ink); font-size: 0.9rem; cursor: pointer; }
         label.check input { width: auto; margin: 3px 0 0; flex: none; accent-color: var(--accent); }
         label.check span span { display: block; color: var(--soft); font-size: 0.8rem; }
@@ -154,6 +157,11 @@
             <p class="note" id="email-who"></p>
             <label>Subject<input type="text" id="email-subject" maxlength="150" autocomplete="off"></label>
             <label>Message<textarea id="email-message" maxlength="5000" rows="6"></textarea></label>
+            <div id="email-image-box">
+                <label>Picture (optional)<input type="file" id="email-image" accept="image/*"></label>
+                <img id="email-image-preview" alt="The picture that will go under the message" hidden>
+                <div class="row"><button type="button" id="email-image-remove" class="quiet" hidden>Remove picture</button></div>
+            </div>
             <label class="check"><input type="checkbox" id="email-together"><span>CC everyone<span>Guests see each other and can reply all. Unticked, it's BCC.</span></span></label>
             <label>Send tests to<input type="email" id="email-test-to" autocomplete="email" placeholder="you@example.com"></label>
             <div class="row">
@@ -172,6 +180,7 @@
                 <dt>Subject</dt><dd id="confirm-subject"></dd>
             </dl>
             <div id="confirm-message"></div>
+            <img id="confirm-image" alt="" hidden>
             <div class="row">
                 <button class="quiet" id="confirm-cancel" autofocus>Cancel</button>
                 <button id="confirm-go">Send now</button>
@@ -465,6 +474,57 @@
         $("email-history").querySelector("summary").textContent = `Sent before (${emailInfo.blasts.length})`;
       }
 
+      // The picture: made no wider than 1200px and sent as a JPEG (a GIF goes
+      // as it is, to keep it moving), so it stays well under the 1.5 MB limit.
+      let emailImage = null; // a data: URL
+      const IMAGE_MAX = 1.5 * 1024 * 1024;
+      async function readPicture(file) {
+        const asDataUrl = (blob) => new Promise((done, fail) => {
+          const reader = new FileReader();
+          reader.onload = () => done(reader.result);
+          reader.onerror = () => fail(new Error("Couldn't read that picture."));
+          reader.readAsDataURL(blob);
+        });
+        if (file.type === "image/gif") {
+          if (file.size > IMAGE_MAX) throw new Error("That GIF is too big (1.5 MB at most).");
+          return asDataUrl(file);
+        }
+        const bitmap = await createImageBitmap(file).catch(() => { throw new Error("That doesn't look like a picture."); });
+        const scale = Math.min(1, 1200 / bitmap.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff"; // see-through parts on white, like the email
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        for (const quality of [0.85, 0.7, 0.55]) {
+          const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", quality));
+          if (blob && blob.size <= IMAGE_MAX) return asDataUrl(blob);
+        }
+        throw new Error("That picture is too big.");
+      }
+      function showPicture(url) {
+        emailImage = url;
+        $("email-image-preview").hidden = $("email-image-remove").hidden = !url;
+        if (url) $("email-image-preview").src = url;
+        else $("email-image-preview").removeAttribute("src");
+        if (!url) $("email-image").value = "";
+      }
+      $("email-image").addEventListener("change", async () => {
+        const file = $("email-image").files[0];
+        if (!file) return showPicture(null);
+        sayEmail("Getting the picture ready…");
+        try {
+          showPicture(await readPicture(file));
+          sayEmail("");
+        } catch (err) {
+          showPicture(null);
+          sayEmail(err.message, true);
+        }
+      });
+      $("email-image-remove").addEventListener("click", () => showPicture(null));
+
       async function sendBlast(test) {
         const subject = $("email-subject").value.trim();
         const message = $("email-message").value.trim();
@@ -479,7 +539,7 @@
           const resp = await fetch("/api/blast", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ key: $("key").value.trim(), subject, message, together, ...(test ? { test_to: testTo } : {}) }),
+            body: JSON.stringify({ key: $("key").value.trim(), subject, message, together, ...(emailImage ? { image: emailImage } : {}), ...(test ? { test_to: testTo } : {}) }),
           });
           const data = await resp.json().catch(() => ({}));
           if (data.error) sayEmail(data.error, true);
@@ -487,6 +547,7 @@
           else if (!data.failed) {
             sayEmail(`Sent to ${plural(data.sent, "guest", "guests")}.`);
             $("email-subject").value = $("email-message").value = "";
+            showPicture(null);
           } else sayEmail(`Sent to ${data.sent}; ${data.failed} failed: ${data.results.find((r) => !r.ok)?.detail || ""}`, true);
         } catch (err) {
           sayEmail(err.message || "That didn't work.", true);
@@ -513,6 +574,8 @@
         $("confirm-how").textContent = together ? (n > 50 ? "CC (in emails of 50)" : "CC") : "BCC";
         $("confirm-subject").textContent = subject;
         $("confirm-message").textContent = message;
+        $("confirm-image").hidden = !emailImage;
+        if (emailImage) $("confirm-image").src = emailImage;
         $("confirm-go").textContent = `Send to ${plural(n, "guest", "guests")}`;
         const dialog = $("confirm-send");
         dialog.showModal();
