@@ -196,7 +196,7 @@ Telegram's variables go on the Cloudflare Pages project (Settings → Variables 
 
 ### Web push
 
-On each device, open `/hosts/` and install it as an app: the page shows how for the browser you're in, with an **Install** button where the browser offers one (Chrome, Edge, Samsung Internet). Open the installed app, enter the hosts' key and press **Turn on notices**. In a browser tab the page shows only the install steps; the controls are in the app. (On an iPhone or iPad this is required anyway: Apple only allows notifications from sites added to the Home Screen.)
+Slug Central works in a plain browser tab too: enter the key in the settings and you get the guest list and **Email everyone**. Notices need the installed app, so in a tab the settings panel shows how to install it for the browser you're in, with an **Install** button where the browser offers one (Chrome, Edge, Samsung Internet). Open the installed app, enter the hosts' key and press **Turn on notices**. (On an iPhone or iPad the app is required anyway: Apple only allows notifications from sites added to the Home Screen.)
 
 The push services only take notices signed with a key pair, so the site makes its own the first time it is needed and keeps it in the `push_keys` table. Emptying that table signs every device off.
 

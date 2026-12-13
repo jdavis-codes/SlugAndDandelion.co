@@ -140,18 +140,7 @@
             <button id="open-settings" class="icon" hidden aria-label="Settings" aria-controls="controls" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
         </div>
 
-        <!-- In a browser tab: how to install it, for the browser in use. -->
-        <section id="get-app" hidden>
-            <h2>First, install this page as an app</h2>
-            <div id="prompt" hidden>
-                <p>This browser can install it straight away.</p>
-                <button id="install">Install</button>
-            </div>
-            <ol id="steps"></ol>
-            <p class="note" id="why">Notices arrive through the app, so they work even when no tab is open.</p>
-        </section>
-
-        <!-- In the installed app, once the key is in: who is coming. -->
+        <!-- Once the key is in: who is coming. -->
         <section id="summary" hidden>
             <p class="count"><b id="headcount">0</b> <span id="headcount-word">people coming</span></p>
             <p class="note" id="breakdown"></p>
@@ -203,7 +192,7 @@
 
     </main>
 
-    <!-- In the installed app: settings, in a panel from the side (the gear). -->
+    <!-- Settings, in a panel from the side (the gear). -->
     <div id="backdrop"></div>
     <section id="controls" hidden aria-label="Settings">
         <div class="panel-head">
@@ -211,11 +200,25 @@
             <button id="close-settings" class="icon" aria-label="Close settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         </div>
         <label>Hosts' key<input type="password" id="key" autocomplete="current-password"></label>
-        <label>Name for this device<input type="text" id="label" maxlength="60" autocomplete="off"></label>
-        <h3>Notices on this device</h3>
-        <div class="row">
-            <button id="on" disabled>Turn on notices</button>
-            <button id="off" class="quiet" hidden>Turn off</button>
+        <!-- In the installed app: notices for this device. -->
+        <div id="notices" hidden>
+            <label>Name for this device<input type="text" id="label" maxlength="60" autocomplete="off"></label>
+            <h3>Notices on this device</h3>
+            <div class="row">
+                <button id="on" disabled>Turn on notices</button>
+                <button id="off" class="quiet" hidden>Turn off</button>
+            </div>
+        </div>
+        <!-- In a browser tab: notices come through the app; how to install it,
+             for the browser in use. -->
+        <div id="get-app" hidden>
+            <h3>Notices: install the app</h3>
+            <p class="note" id="why">Notices arrive through the Slug Central app, so they work even when no tab is open.</p>
+            <div id="prompt" hidden>
+                <p>This browser can install it straight away.</p>
+                <button id="install">Install</button>
+            </div>
+            <ol id="steps"></ol>
         </div>
         <p id="status" role="status" aria-live="polite"></p>
     </section>
@@ -227,7 +230,8 @@
       const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
       const worker = () => navigator.serviceWorker.register("sw.js", { scope: "/hosts/" }).then(() => navigator.serviceWorker.ready);
 
-      // ── In a browser tab ─────────────────────────────────────────────────
+      // ── In a browser tab: everything but notices, which need the app ─────
+      //    (the settings panel shows how to install it).
       if (!installed) {
         const ua = navigator.userAgent;
         const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -251,6 +255,7 @@
         $("steps").innerHTML = steps.map((s) => `<li>${s}</li>`).join("");
         if (ios) $("why").textContent = "Apple only allows notifications from sites added to the Home Screen.";
         $("get-app").hidden = false;
+        $("why").textContent += " Install it here, then turn notices on from its settings.";
 
         // Chrome, Edge and Samsung Internet offer the install themselves.
         let installer = null;
@@ -276,10 +281,11 @@
 
         // Browsers only offer to install a page with a service worker.
         if ("serviceWorker" in navigator) worker().catch(() => {});
-        return;
+      } else {
+        $("notices").hidden = false;
       }
 
-      // ── In the installed app ─────────────────────────────────────────────
+      // ── Both: the key, the guest list and email ──────────────────────────
       const unb64u = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
       const remembered = (name) => { try { return localStorage.getItem(name) || ""; } catch { return ""; } };
       const remember = (name, value) => { try { localStorage.setItem(name, value); } catch {} };
@@ -678,7 +684,7 @@
       if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (event) => event.data === "notice" && loadGuests());
 
       loadGuests();
-      refresh();
+      if (installed) refresh();
     })();
     </script>
 </body>
