@@ -82,21 +82,55 @@ function readImage(input) {
   return { type: match[1], data: match[2] };
 }
 
-// The email itself: the hosts' message as typed, the picture under it if
-// there is one (cid:picture, attached inline), and a line saying why it came.
-function compose(subject, message, site, together, hasPicture) {
+// The email itself, dressed like the party site: the envelope (logo and the
+// party's name) on the wall, the time card under it with the date, the
+// subject and the hosts' message typed on it, the picture under that if
+// there is one (cid:picture, attached inline), and a line on the wall
+// saying why it came. The textures and logo are /email/* (shared/email),
+// plain JPEG and PNG for mail apps. Mail apps that can't load the
+// typewriter font fall back to Courier.
+function compose(subject, message, site, together, hasPicture, origin) {
   const why = together
     ? `Sent to everyone who RSVP'd to the ${partyName} at ${site} with an email, so "reply all" reaches the whole list. Reply just to us if you'd rather not get these.`
     : `You're getting this because you RSVP'd to the ${partyName} at ${site}. Reply if you'd rather not get these.`;
   const text = `${message}${hasPicture ? "\n\n(A picture is attached.)" : ""}\n\n—\n${why}`;
+  const asset = (name) => `${origin}/email/${name}`;
+  const type = `'Special Elite','Courier New',Courier,monospace`;
+  const ink = "#1b1d2a";
+  const date = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "2-digit", year: "numeric" })
+    .format(new Date())
+    .toUpperCase();
+  const field = (label, value) =>
+    `<tr><td style="padding:0 0 10px;font:15px/1.3 ${type};color:${ink};white-space:nowrap;vertical-align:bottom;width:1%">${label}</td>` +
+    `<td style="padding:0 0 10px 8px;vertical-align:bottom"><div style="border-bottom:2px solid ${ink};padding:0 2px 1px;font:bold 17px/1.25 ${type};color:${ink}">${escape(value)}</div></td></tr>`;
   const picture = hasPicture
-    ? `<img src="cid:picture" alt="" width="512" style="display:block;width:100%;max-width:512px;height:auto;margin:20px 0 0;border:0">`
+    ? `<img src="cid:picture" alt="" width="408" style="display:block;width:100%;max-width:408px;height:auto;margin:22px 0 0;border:0;box-shadow:0 3px 8px rgba(0,0,0,0.3)">`
     : "";
-  const html = `<!doctype html><html><body style="margin:0;padding:24px 16px;background:#f0eee9">
-<div style="max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #d9d5ca;font:16px/1.5 'Courier New',Courier,monospace;color:#1b1d2a">
-<div style="white-space:pre-wrap">${escape(message)}</div>${picture}
-<p style="margin:24px 0 0;padding-top:12px;border-top:1px solid #d9d5ca;font-size:12px;color:#5b6068">${escape(why)}</p>
-</div></body></html>`;
+  const html = `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
+<title>${escape(subject)}</title></head>
+<body style="margin:0;padding:0;background:#b2b7a8 url('${asset("wall.jpg")}') 0 0 / 500px auto">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" background="${asset("wall.jpg")}" bgcolor="#b2b7a8" style="background:#b2b7a8 url('${asset("wall.jpg")}') 0 0 / 500px auto">
+<tr><td align="center" style="padding:28px 12px 32px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px">
+<tr><td background="${asset("sleeve.jpg")}" bgcolor="#d8d2bd" align="center" style="padding:26px 18px 30px;background:#d8d2bd url('${asset("sleeve.jpg")}') 0 0 / 400px auto;border-radius:22px 22px 3px 3px;box-shadow:0 8px 14px rgba(0,0,0,0.35)">
+<img src="${asset("logo.png")}" width="150" height="83" alt="S&amp;D" style="display:block;margin:0 auto;border:0;width:150px;height:auto">
+<div style="margin:18px 0 0;font:bold 26px/1.1 ${type};color:#3a4048;text-decoration:underline">${escape(partyName)}</div>
+</td></tr>
+<tr><td style="padding:0 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td background="${asset("card.jpg")}" bgcolor="#f0eee9" style="padding:26px 20px 28px;background:#f0eee9 url('${asset("card.jpg")}') 0 0 / 400px auto;border-top:4px solid ${ink};box-shadow:0 6px 14px rgba(0,0,0,0.3)">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${field("Date", date)}${field("Re", subject)}</table>
+<div style="margin:16px 0 0;padding:18px 0 0;border-top:2px solid ${ink};white-space:pre-wrap;font:17px/1.5 ${type};color:${ink}">${escape(message)}</div>${picture}
+</td></tr>
+</table>
+</td></tr>
+<tr><td style="padding:22px 24px 0;font:12px/1.5 ${type};color:#2c3138;text-align:center">${escape(why)}</td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
   return { subject, text, html };
 }
 
@@ -173,7 +207,7 @@ export async function onRequestPost({ env, request }) {
 
   const together = Boolean(body.together);
   const email = {
-    ...compose(testTo ? `[Test] ${subject}` : subject, message, site.host, together, Boolean(image)),
+    ...compose(testTo ? `[Test] ${subject}` : subject, message, site.host, together, Boolean(image), site.origin),
     ...(attachments.length ? { attachments } : {}),
   };
   const addresses = to.map((guest) => guest.email);
