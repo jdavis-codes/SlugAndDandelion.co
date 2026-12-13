@@ -282,3 +282,7 @@ A box of crayons peeks out at the bottom of the page (`js/crayons.js`). Opening 
 ### Drawing history (2026-12)
 
 Every wall stroke, erase and removal, and every change to a card's scribble, is appended to the `scribble_log` table (`functions/_history.js`) with a timestamp. `/back-office-tape.html` (unlinked, and it asks for the `ADMIN_KEY` secret) plays it back: play/pause, speed, a scrubber, and an option to squash quiet stretches; card scribbles are shown in a side panel as they stood at each point. `/api/history?key=…` returns the raw log, also only with `ADMIN_KEY`. The log only covers drawing done since it was added.
+
+### Union notice (2026-12)
+
+An urgent notice pops up when the party page opens: the S&D United Workers Union has formed, with a photo of the signed list of demands (`assets/union-demands*.webp`; tap it for full size). It's the `#union` dialog in `index.html`, shown by `js/union.js` until it has been closed once in that browser (`localStorage` key `union-notice-2026-12`). To show it to everyone again, change that key.

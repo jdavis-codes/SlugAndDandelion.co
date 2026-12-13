@@ -162,7 +162,20 @@
     <div id="eraser-ui" hidden></div>
     <div id="crayon-ui" hidden>
     </div>
+    <!-- Urgent notice: the union has formed (js/union.js). Shown on arrival
+         until it's closed in that browser. -->
+    <dialog id="union" aria-labelledby="union-title">
+        <p class="union-stamp" aria-hidden="true">Urgent</p>
+        <h2 id="union-title">S&amp;D United Workers Union has officially formed!</h2>
+        <p class="union-sub">Here are our demands:</p>
+        <a class="union-sheet" href="assets/union-demands-large.webp?v=__ASSET_VERSION__" target="_blank" rel="noopener">
+            <img src="assets/union-demands.webp?v=__ASSET_VERSION__" width="900" height="1200" alt="A yellow legal pad headed &quot;28 employees, Union Yes&quot;, signed down the left by the workers. Their demands: no anvils or pianos; a raise; no more meetings that should've been an email; workers' comp for boredom 4 da plebs; more jorking; more imagination; more grain alcohol; piano bad; justice for Jeremy; I wanna jork at work; more balls; boinking closets; work day dance parties (paid); COL adjustment; better cookies.">
+        </a>
+        <p class="union-hint">Tap the list to see it full size.</p>
+        <form method="dialog"><button type="submit" class="union-ok" autofocus>Solidarity!</button></form>
+    </dialog>
     <script src="js/sounds.js?v=__ASSET_VERSION__"></script>
+    <script src="js/union.js?v=__ASSET_VERSION__"></script>
     <script src="js/rsvp.js?v=__ASSET_VERSION__"></script>
     <script src="js/crayons.js?v=__ASSET_VERSION__"></script>
     <script src="js/plaques.js?v=__ASSET_VERSION__"></script>
