@@ -34,6 +34,12 @@
         button.quiet { color: var(--ink); background: transparent; border: 1px solid var(--line); }
         button:disabled { opacity: 0.5; cursor: default; }
         .row { display: flex; flex-wrap: wrap; gap: 8px; }
+        .top h1 { margin-bottom: 2px; }
+        .version { margin: 0; color: var(--soft); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+        .version:empty { display: none; }
+        #update { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 12px 14px; color: var(--ink); background: var(--panel); border: 2px solid var(--accent); border-radius: 10px; font-size: 0.9rem; }
+        #update[hidden] { display: none; }
+        #update button { flex: none; }
         #status { margin: 12px 0 0; }
         #status:empty { display: none; }
         #status.bad { color: var(--bad); }
@@ -136,8 +142,17 @@
 <body>
     <main>
         <div class="top">
-            <h1>Slug Central</h1>
+            <div>
+                <h1>Slug Central</h1>
+                <p class="version" id="version"></p>
+            </div>
             <button id="open-settings" class="icon" hidden aria-label="Settings" aria-controls="controls" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        </div>
+
+        <!-- When a newer version has been deployed than the one showing. -->
+        <div id="update" role="status" hidden>
+            <span>A newer version of Slug Central is out.</span>
+            <button id="update-reload">Reload</button>
         </div>
 
         <!-- Once the key is in: who is coming. -->
@@ -229,6 +244,29 @@
       const $ = (id) => document.getElementById(id);
       const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
       const worker = () => navigator.serviceWorker.register("sw.js", { scope: "/hosts/" }).then(() => navigator.serviceWorker.ready);
+
+      // ── Which version this is, and whether a newer one is out ────────────
+      // build.sh stamps the deploy's version (its commit) and build time in
+      // here and writes them to version.json. Pages are never cached, but an
+      // installed app can sit open for days: so it checks again on coming
+      // back and every few minutes, and offers to reload.
+      const VERSION = "__ASSET_VERSION__";
+      const BUILT = "__BUILD_TIME__";
+      if (!VERSION.startsWith("__")) {
+        const built = new Date(BUILT);
+        const when = Number.isNaN(built.getTime()) ? "" : ` · ${built.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
+        $("version").textContent = `Version ${VERSION.slice(0, 7)}${when}`;
+        const check = async () => {
+          try {
+            const live = await (await fetch("version.json", { cache: "no-store" })).json();
+            if (live.version && live.version !== VERSION) $("update").hidden = false;
+          } catch {}
+        };
+        $("update-reload").addEventListener("click", () => location.reload());
+        document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && check());
+        setInterval(check, 5 * 60 * 1000);
+        check();
+      }
 
       // ── In a browser tab: everything but notices, which need the app ─────
       //    (the settings panel shows how to install it).

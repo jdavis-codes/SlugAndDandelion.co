@@ -31,11 +31,18 @@ fi
 # Copy current month's site to root of dist/
 cp -r "${CURRENT_MONTH}/." dist/
 
+BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
 # Replace cache-busting token in HTML and CSS with a per-deploy version.
 while IFS= read -r -d '' stamped_file; do
-  sed -i.bak "s/__ASSET_VERSION__/${ASSET_VERSION}/g" "$stamped_file"
+  sed -i.bak "s/__ASSET_VERSION__/${ASSET_VERSION}/g; s/__BUILD_TIME__/${BUILD_TIME}/g" "$stamped_file"
   rm "$stamped_file.bak"
 done < <(find dist -type f \( -name "*.html" -o -name "*.css" \) -print0)
+
+# Which deploy this is, for Slug Central to check that it's up to date.
+if [ -d dist/hosts ]; then
+  printf '{"version":"%s","built":"%s"}\n' "$ASSET_VERSION" "$BUILD_TIME" > dist/hosts/version.json
+fi
 
 # Inject config
 mkdir -p dist/js
