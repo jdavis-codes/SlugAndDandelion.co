@@ -1,13 +1,17 @@
 // Hosts only: email everyone who RSVP'd to this party with an email address.
 // Slug Central's "Email everyone" box uses this.
 //   GET  /api/blast?key=ADMIN_KEY   → { ready, from, recipients, blasts: [the ones sent before] }
-//   POST /api/blast  { key, subject, message, together?, test_to?, image? }
+//   POST /api/blast  { key, subject, message, together?, test_to?, image?, file? }
 //        sends it to every guest: one email each, or with together, one email
 //        with everyone on it (they see each other and can reply all; 50 a
 //        time, Resend's limit). With test_to, only to that address.
 //        image is an optional picture as a data: URL (JPEG, PNG, GIF or
-//        WebP, 1.5 MB at most); it is kept in the email_images table and
-//        shown in the email under the message from /api/blast-image.
+//        WebP, 1.5 MB at most), shown under the message: it goes in the
+//        email itself as an inline attachment. file is an optional
+//        attachment (a PDF, say) as { name, data: a data: URL }, 10 MB at
+//        most. With either, the emails go one at a time (Resend's batch
+//        sending can't carry attachments).
+// Older blasts showed their picture from /api/blast-image; that still works.
 //        Returns { sent, failed, results }: sent and failed count guests.
 // Sending needs email set up (see ../_email.js). Blasts are logged in the
 // email_blasts table.
@@ -25,8 +29,9 @@ function json(body, status = 200) {
 
 const isEmail = (text) => /^\S+@\S+\.\S+$/.test(text);
 const TOGETHER_MAX = 50; // addresses on one email, Resend's limit
-const IMAGE_MAX = 1.5 * 1024 * 1024; // bytes, decoded (a D1 row holds 2 MB)
+const IMAGE_MAX = 1.5 * 1024 * 1024; // bytes, decoded
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+const FILE_MAX = 10 * 1024 * 1024; // bytes; Resend takes up to 40 MB an email
 // "2026-12-Company-Holiday-Party" → "Company Holiday Party"
 const partyName = PARTY.replace(/^\d{4}-\d{2}-/, "").replace(/-/g, " ");
 
@@ -45,19 +50,6 @@ async function table(d1) {
       )`
     )
     .run()
-    .then(() =>
-      d1
-        .prepare(
-          `create table if not exists email_images (
-            id         text    primary key,
-            party      text    not null,
-            created_at text    not null default (datetime('now')),
-            type       text    not null,
-            data       text    not null
-          )`
-        )
-        .run()
-    )
     .catch((err) => {
       ready = undefined;
       throw err;
@@ -89,15 +81,24 @@ function readImage(input) {
   return { type: match[1], data: match[2] };
 }
 
+// An attached file from the form, { name, data (base64) }, or { error }.
+function readFile(input) {
+  const match = /^data:[^;,]*(?:;[^;,]*)*;base64,([A-Za-z0-9+/=]+)$/.exec(String(input?.data));
+  if (!match) return { error: "Couldn't read the attached file." };
+  if (match[1].length * 0.75 > FILE_MAX) return { error: "The attached file is too big (10 MB at most)." };
+  const name = String(input?.name ?? "").replace(/[\\/\u0000-\u001f"]/g, "").trim().slice(-100) || "attachment";
+  return { name, data: match[1] };
+}
+
 // The email itself: the hosts' message as typed, the picture under it if
-// there is one, and a line saying why it came.
-function compose(subject, message, site, together, imageUrl) {
+// there is one (cid:picture, attached inline), and a line saying why it came.
+function compose(subject, message, site, together, hasPicture) {
   const why = together
     ? `Sent to everyone who RSVP'd to the ${partyName} at ${site} with an email, so "reply all" reaches the whole list. Reply just to us if you'd rather not get these.`
     : `You're getting this because you RSVP'd to the ${partyName} at ${site}. Reply if you'd rather not get these.`;
-  const text = `${message}${imageUrl ? `\n\nPicture: ${imageUrl}` : ""}\n\n—\n${why}`;
-  const picture = imageUrl
-    ? `<img src="${escape(imageUrl)}" alt="" width="512" style="display:block;width:100%;max-width:512px;height:auto;margin:20px 0 0;border:0">`
+  const text = `${message}${hasPicture ? "\n\n(A picture is attached.)" : ""}\n\n—\n${why}`;
+  const picture = hasPicture
+    ? `<img src="cid:picture" alt="" width="512" style="display:block;width:100%;max-width:512px;height:auto;margin:20px 0 0;border:0">`
     : "";
   const html = `<!doctype html><html><body style="margin:0;padding:24px 16px;background:#f0eee9">
 <div style="max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #d9d5ca;font:16px/1.5 'Courier New',Courier,monospace;color:#1b1d2a">
@@ -155,6 +156,11 @@ export async function onRequestPost({ env, request }) {
     image = readImage(body.image);
     if (image.error) return json({ error: image.error }, 400);
   }
+  let file = null;
+  if (body.file) {
+    file = readFile(body.file);
+    if (file.error) return json({ error: file.error }, 400);
+  }
 
   const d1 = await db(env);
   await table(d1);
@@ -162,16 +168,18 @@ export async function onRequestPost({ env, request }) {
   if (!to.length) return json({ error: "Nobody who RSVP'd gave an email address yet." }, 400);
 
   const site = new URL(request.url);
-  let imageUrl = null;
+  const attachments = [];
   if (image) {
-    // Guests' mail apps fetch it from the site, so its address can't be guessed.
-    const id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
-    await d1.prepare("insert into email_images (id, party, type, data) values (?, ?, ?, ?)").bind(id, PARTY, image.type, image.data).run();
-    imageUrl = `${site.origin}/api/blast-image?id=${id}`;
+    const ext = image.type.split("/")[1].replace("jpeg", "jpg");
+    attachments.push({ filename: `picture.${ext}`, content: image.data, content_type: image.type, content_id: "picture" });
   }
+  if (file) attachments.push({ filename: file.name, content: file.data });
 
   const together = Boolean(body.together);
-  const email = compose(testTo ? `[Test] ${subject}` : subject, message, site.host, together, imageUrl);
+  const email = {
+    ...compose(testTo ? `[Test] ${subject}` : subject, message, site.host, together, Boolean(image)),
+    ...(attachments.length ? { attachments } : {}),
+  };
   const addresses = to.map((guest) => guest.email);
   // One email each, or everyone together on as few emails as Resend allows.
   const groups = [];
