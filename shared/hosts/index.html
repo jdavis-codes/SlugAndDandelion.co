@@ -80,9 +80,15 @@
         #email .row { margin-top: 4px; }
         #email-image-box { margin: 0 0 12px; }
         #email-image-box img, #confirm-image { display: block; max-width: 100%; max-height: 220px; margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; }
-        #email-image-box .row, #email-file-box .row { margin-top: 8px; align-items: center; }
+        #email-image-box .row { margin-top: 8px; }
         #email-file-box { margin: 0 0 12px; }
-        #email-file-name:empty { display: none; }
+        #email-files { margin: 8px 0 0; padding: 0; list-style: none; }
+        #email-files:empty { display: none; }
+        #email-files li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; overflow-wrap: anywhere; }
+        #email-files button { flex: none; padding: 4px 10px; font-size: 0.8rem; }
+        #email-files-total { margin: 6px 0 0; }
+        #email-files-total:empty { display: none; }
+        #email-files-total.bad { color: var(--bad); }
         label.check { display: flex; align-items: flex-start; gap: 10px; color: var(--ink); font-size: 0.9rem; cursor: pointer; }
         label.check input { width: auto; margin: 3px 0 0; flex: none; accent-color: var(--accent); }
         label.check span span { display: block; color: var(--soft); font-size: 0.8rem; }
@@ -165,8 +171,9 @@
                 <div class="row"><button type="button" id="email-image-remove" class="quiet" hidden>Remove picture</button></div>
             </div>
             <div id="email-file-box">
-                <label>Attach a file (optional)<input type="file" id="email-file"></label>
-                <div class="row"><span class="note" id="email-file-name"></span><button type="button" id="email-file-remove" class="quiet" hidden>Remove file</button></div>
+                <label>Attach files (optional)<input type="file" id="email-file" multiple></label>
+                <ul id="email-files"></ul>
+                <p class="note" id="email-files-total"></p>
             </div>
             <label class="check"><input type="checkbox" id="email-together"><span>CC everyone<span>Guests see each other and can reply all. Unticked, it's BCC.</span></span></label>
             <label>Send tests to<input type="email" id="email-test-to" autocomplete="email" placeholder="you@example.com"></label>
@@ -184,7 +191,7 @@
                 <dt>To</dt><dd id="confirm-to"></dd>
                 <dt>How</dt><dd id="confirm-how"></dd>
                 <dt>Subject</dt><dd id="confirm-subject"></dd>
-                <dt id="confirm-file-label" hidden>Attached</dt><dd id="confirm-file" hidden></dd>
+                <dt id="confirm-file-label" hidden>Attached</dt><dd id="confirm-file" hidden style="white-space:pre-line"></dd>
             </dl>
             <div id="confirm-message"></div>
             <img id="confirm-image" alt="" hidden>
@@ -532,29 +539,64 @@
       });
       $("email-image-remove").addEventListener("click", () => showPicture(null));
 
-      // A file to attach (a PDF, say): sent as it is, 10 MB at most.
-      let emailFile = null; // { name, data: a data: URL }
-      const FILE_MAX = 10 * 1024 * 1024;
+      // Files to attach (PDFs, say). They upload to the site in 1 MB pieces
+      // when the email is sent (/api/blast-file), and Resend fetches them
+      // from there. Together they can be as big as Resend allows: 40 MB an
+      // email after Base64, about 30 MB of files.
+      let emailFiles = []; // [{ file, id? (once uploaded) }]
+      const PIECE = 1024 * 1024;
+      const EMAIL_MAX = 40 * 1024 * 1024;
+      const base64 = (bytes) => Math.ceil(bytes / 3) * 4;
       const sizeOf = (bytes) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
-      function showFile(file) {
-        emailFile = file;
-        $("email-file-name").textContent = file ? `${file.name} (${sizeOf(file.size)})` : "";
-        $("email-file-remove").hidden = !file;
-        if (!file) $("email-file").value = "";
+      const attachedSize = () => (emailImage ? emailImage.length - emailImage.indexOf(",") - 1 : 0) + emailFiles.reduce((n, f) => n + base64(f.file.size), 0);
+      function showFiles() {
+        $("email-files").replaceChildren(
+          ...emailFiles.map((entry) => {
+            const li = el("li");
+            li.append(el("span", `${entry.file.name} (${sizeOf(entry.file.size)})`));
+            const remove = el("button", "Remove");
+            Object.assign(remove, { type: "button", className: "quiet" });
+            remove.addEventListener("click", () => {
+              emailFiles = emailFiles.filter((f) => f !== entry);
+              showFiles();
+            });
+            li.append(remove);
+            return li;
+          })
+        );
+        const total = emailFiles.reduce((n, f) => n + f.file.size, 0);
+        const over = attachedSize() > EMAIL_MAX;
+        $("email-files-total").textContent = emailFiles.length > 1 || over ? `${emailFiles.length} files, ${sizeOf(total)}${over ? ": too big together to email (about 30 MB at most, picture included)." : ""}` : "";
+        $("email-files-total").classList.toggle("bad", over);
+        sayEmail("");
       }
       $("email-file").addEventListener("change", () => {
-        const file = $("email-file").files[0];
-        if (!file) return showFile(null);
-        if (file.size > FILE_MAX) {
-          showFile(null);
-          return sayEmail("That file is too big to attach (10 MB at most).", true);
+        for (const file of $("email-file").files) {
+          if (!emailFiles.some((f) => f.file.name === file.name && f.file.size === file.size)) emailFiles.push({ file });
         }
-        const reader = new FileReader();
-        reader.onload = () => { showFile({ name: file.name, size: file.size, data: reader.result }); sayEmail(""); };
-        reader.onerror = () => { showFile(null); sayEmail("Couldn't read that file.", true); };
-        reader.readAsDataURL(file);
+        $("email-file").value = ""; // so more can be added, or the same again after removing it
+        showFiles();
       });
-      $("email-file-remove").addEventListener("click", () => showFile(null));
+      // Upload whatever hasn't been yet; resolves to the files' ids.
+      async function uploadFiles(say) {
+        const key = encodeURIComponent($("key").value.trim());
+        for (const [i, entry] of emailFiles.entries()) {
+          if (entry.id) continue;
+          const { file } = entry;
+          let id = null;
+          for (let at = 0; at < file.size || (at === 0 && !file.size); at += PIECE) {
+            say(`Uploading ${emailFiles.length > 1 ? `file ${i + 1} of ${emailFiles.length}, ` : ""}${file.size ? Math.round((at / file.size) * 100) : 0}%…`);
+            const query = `key=${key}&name=${encodeURIComponent(file.name)}&type=${encodeURIComponent(file.type || "application/octet-stream")}${id ? `&id=${id}` : ""}`;
+            const resp = await fetch(`/api/blast-file?${query}`, { method: "POST", body: file.slice(at, at + PIECE) });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.error || `Uploading ${file.name} didn't work.`);
+            id = data.id;
+            if (!file.size) break;
+          }
+          entry.id = id;
+        }
+        return emailFiles.map((f) => f.id);
+      }
 
       async function sendBlast(test) {
         const subject = $("email-subject").value.trim();
@@ -563,14 +605,16 @@
         if (!subject || !message) return sayEmail("Write a subject and a message first.", true);
         if (test && !testTo) return sayEmail("Put your address in “Send tests to” first.", true);
         const together = $("email-together").checked;
+        if (attachedSize() > EMAIL_MAX) return sayEmail("The attachments are too big together to email (about 30 MB at most, picture included).", true);
         if (!test && !(await confirmSend(subject, message, together))) return;
         $("email-send").disabled = $("email-test").disabled = true;
-        sayEmail(test ? "Sending a test…" : "Sending…");
         try {
+          const files = await uploadFiles(sayEmail);
+          sayEmail(test ? "Sending a test…" : "Sending…");
           const resp = await fetch("/api/blast", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ key: $("key").value.trim(), subject, message, together, ...(emailImage ? { image: emailImage } : {}), ...(emailFile ? { file: { name: emailFile.name, data: emailFile.data } } : {}), ...(test ? { test_to: testTo } : {}) }),
+            body: JSON.stringify({ key: $("key").value.trim(), subject, message, together, ...(emailImage ? { image: emailImage } : {}), ...(files.length ? { files } : {}), ...(test ? { test_to: testTo } : {}) }),
           });
           const data = await resp.json().catch(() => ({}));
           if (data.error) sayEmail(data.error, true);
@@ -579,7 +623,8 @@
             sayEmail(`Sent to ${plural(data.sent, "guest", "guests")}.`);
             $("email-subject").value = $("email-message").value = "";
             showPicture(null);
-            showFile(null);
+            emailFiles = [];
+            showFiles();
           } else sayEmail(`Sent to ${data.sent}; ${data.failed} failed: ${data.results.find((r) => !r.ok)?.detail || ""}`, true);
         } catch (err) {
           sayEmail(err.message || "That didn't work.", true);
@@ -608,8 +653,8 @@
         $("confirm-message").textContent = message;
         $("confirm-image").hidden = !emailImage;
         if (emailImage) $("confirm-image").src = emailImage;
-        $("confirm-file-label").hidden = $("confirm-file").hidden = !emailFile;
-        $("confirm-file").textContent = emailFile ? `${emailFile.name} (${sizeOf(emailFile.size)})` : "";
+        $("confirm-file-label").hidden = $("confirm-file").hidden = !emailFiles.length;
+        $("confirm-file").textContent = emailFiles.map((f) => `${f.file.name} (${sizeOf(f.file.size)})`).join("\n");
         $("confirm-go").textContent = `Send to ${plural(n, "guest", "guests")}`;
         const dialog = $("confirm-send");
         dialog.showModal();

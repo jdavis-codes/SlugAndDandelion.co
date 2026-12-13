@@ -1,16 +1,17 @@
 // Hosts only: email everyone who RSVP'd to this party with an email address.
 // Slug Central's "Email everyone" box uses this.
 //   GET  /api/blast?key=ADMIN_KEY   → { ready, from, recipients, blasts: [the ones sent before] }
-//   POST /api/blast  { key, subject, message, together?, test_to?, image?, file? }
+//   POST /api/blast  { key, subject, message, together?, test_to?, image?, files? }
 //        sends it to every guest: one email each, or with together, one email
 //        with everyone on it (they see each other and can reply all; 50 a
 //        time, Resend's limit). With test_to, only to that address.
 //        image is an optional picture as a data: URL (JPEG, PNG, GIF or
 //        WebP, 1.5 MB at most), shown under the message: it goes in the
-//        email itself as an inline attachment. file is an optional
-//        attachment (a PDF, say) as { name, data: a data: URL }, 10 MB at
-//        most. With either, the emails go one at a time (Resend's batch
-//        sending can't carry attachments).
+//        email itself as an inline attachment. files are attachments (PDFs,
+//        say), uploaded first to /api/blast-file: a list of their ids. All
+//        together they can be as big as Resend allows (40 MB an email, after
+//        Base64). With a picture or files, the emails go one at a time
+//        (Resend's batch sending can't carry attachments).
 // Older blasts showed their picture from /api/blast-image; that still works.
 //        Returns { sent, failed, results }: sent and failed count guests.
 // Sending needs email set up (see ../_email.js). Blasts are logged in the
@@ -19,6 +20,7 @@
 import { PARTY } from "../_party.js";
 import { emailReady, sendEmails } from "../_email.js";
 import { db } from "./rsvp.js";
+import { describeFiles, TOTAL_MAX } from "./blast-file.js";
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -31,7 +33,6 @@ const isEmail = (text) => /^\S+@\S+\.\S+$/.test(text);
 const TOGETHER_MAX = 50; // addresses on one email, Resend's limit
 const IMAGE_MAX = 1.5 * 1024 * 1024; // bytes, decoded
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
-const FILE_MAX = 10 * 1024 * 1024; // bytes; Resend takes up to 40 MB an email
 // "2026-12-Company-Holiday-Party" → "Company Holiday Party"
 const partyName = PARTY.replace(/^\d{4}-\d{2}-/, "").replace(/-/g, " ");
 
@@ -79,15 +80,6 @@ function readImage(input) {
   if (!match || !IMAGE_TYPES.includes(match[1])) return { error: "The picture should be a JPEG, PNG, GIF or WebP." };
   if (match[2].length * 0.75 > IMAGE_MAX) return { error: "The picture is too big (1.5 MB at most)." };
   return { type: match[1], data: match[2] };
-}
-
-// An attached file from the form, { name, data (base64) }, or { error }.
-function readFile(input) {
-  const match = /^data:[^;,]*(?:;[^;,]*)*;base64,([A-Za-z0-9+/=]+)$/.exec(String(input?.data));
-  if (!match) return { error: "Couldn't read the attached file." };
-  if (match[1].length * 0.75 > FILE_MAX) return { error: "The attached file is too big (10 MB at most)." };
-  const name = String(input?.name ?? "").replace(/[\\/\u0000-\u001f"]/g, "").trim().slice(-100) || "attachment";
-  return { name, data: match[1] };
 }
 
 // The email itself: the hosts' message as typed, the picture under it if
@@ -156,11 +148,8 @@ export async function onRequestPost({ env, request }) {
     image = readImage(body.image);
     if (image.error) return json({ error: image.error }, 400);
   }
-  let file = null;
-  if (body.file) {
-    file = readFile(body.file);
-    if (file.error) return json({ error: file.error }, 400);
-  }
+  const fileIds = [...new Set([].concat(body.files ?? []).map(String))];
+  if (fileIds.length > 20) return json({ error: "Attach 20 files at most." }, 400);
 
   const d1 = await db(env);
   await table(d1);
@@ -168,12 +157,19 @@ export async function onRequestPost({ env, request }) {
   if (!to.length) return json({ error: "Nobody who RSVP'd gave an email address yet." }, 400);
 
   const site = new URL(request.url);
+  const files = await describeFiles(d1, fileIds);
+  if (Object.keys(files).length < fileIds.length) return json({ error: "An attached file went missing: attach it again." }, 400);
+  // Resend counts attachments after Base64, which makes them a third bigger.
+  const base64 = (bytes) => Math.ceil(bytes / 3) * 4;
+  const total = (image ? image.data.length : 0) + Object.values(files).reduce((n, f) => n + base64(f.size), 0);
+  if (total > TOTAL_MAX) return json({ error: "The attachments are too big together (about 30 MB of files at most)." }, 400);
   const attachments = [];
   if (image) {
     const ext = image.type.split("/")[1].replace("jpeg", "jpg");
     attachments.push({ filename: `picture.${ext}`, content: image.data, content_type: image.type, content_id: "picture" });
   }
-  if (file) attachments.push({ filename: file.name, content: file.data });
+  // Resend fetches each file from the site as it sends.
+  for (const [id, f] of Object.entries(files)) attachments.push({ filename: f.name, path: `${site.origin}/api/blast-file?id=${id}` });
 
   const together = Boolean(body.together);
   const email = {
