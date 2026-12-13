@@ -285,4 +285,4 @@ Every wall stroke, erase and removal, and every change to a card's scribble, is 
 
 ### Union notice (2026-12)
 
-An urgent notice pops up when the party page opens: the S&D United Workers Union has formed, with a photo of the signed list of demands (`assets/union-demands*.webp`; tap it for full size). It's the `#union` dialog in `index.html`, shown by `js/union.js` until it has been closed once in that browser (`localStorage` key `union-notice-2026-12`). To show it to everyone again, change that key.
+An urgent notice pops up when the party page opens: the S&D United Workers Union has formed, with a photo of the signed list of demands (`assets/union-demands*.webp`; it links to a full-size copy). It's the `#union` dialog in `index.html`, shown by `js/union.js` until it has been closed once in that browser (`localStorage` key `union-notice-2026-12`). To show it to everyone again, change that key.

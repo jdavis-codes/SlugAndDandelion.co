@@ -951,9 +951,8 @@ body.crayon-held, body.crayon-held .timecard.mine { cursor: crosshair; }
 
 #union h2 { margin: 0 0 6px; font-size: 1.35rem; line-height: 1.25; }
 .union-sub { margin: 0 0 12px; font-size: 1rem; }
-.union-sheet { display: block; }
+.union-sheet { display: block; margin-bottom: 16px; }
 .union-sheet img { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35)); }
-.union-hint { margin: 8px 0 14px; font-size: 0.8rem; color: var(--ink-soft); }
 .union-ok {
   padding: 10px 26px;
   color: #fff;
